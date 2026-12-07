@@ -1,0 +1,9 @@
+.venv/
+plugin/build/
+plugin/build.log
+__pycache__/
+.DS_Store
+*.asd
+
+# Measurement harness, renders and Live set: local only, never published.
+measure/

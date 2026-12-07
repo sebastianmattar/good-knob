@@ -1,0 +1,5 @@
+- [ ] Make it raun
+- [ ] Add ci/cd for win/mac
+- [ ] Can we improve it - lower latency? better limiter?
+- [ ] Build github page
+- [ ] Describe usage, describe how the processing works

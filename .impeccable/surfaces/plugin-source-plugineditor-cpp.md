@@ -1,0 +1,18 @@
+---
+version: 1
+slug: "plugin-source-plugineditor-cpp"
+primary_target: "plugin/Source/PluginEditor.cpp"
+related_targets: []
+---
+
+# Plugin window (Operate)
+
+Scope: custom JUCE editor for Good Knob replacing GenericAudioProcessorEditor. Mode: Operate. Set-then-close use; controls lead, meters confirm. 960x600 base, 8:5, scalable 75-200%.
+
+## Direction contract
+THESIS: The window is a boxed-software manual's tab rail: each stage is its own full-strength section board with its controls on a milk-acetate leaf. Refuses the grey graphite panel with one orange accent.
+OWN-WORLD: Milk ground #eeebe3; boards oxide orange (In), chrome yellow (EQ), grass (Character), teal (Limiter), ultramarine (Out), violet (Measured panel); vermilion only for errors/overs. Acetate leaf = translucent near-white with punched holes and one short hard shadow. Ink black controls. Condensed grotesk headings/values, mono for machine values, serif only in the Measured panel. No easing: 90ms two-frame steps.
+STORY: User sees the whole chain In>EQ>Character>Limiter>Out at once, sets EQ, Character amount and limiter drive, reads band/limiter gain reduction and levels, closes. Measured panel shows version, AGPLv3 + source link, per-stage null depths with open items marked open; the reference is never named.
+FIRST VIEWPORT: Header (name Good Knob, version, scale, Measured). Stepped tab rail of five stage tabs (heights vary; active extends). Below, five boards 118/196/flex/196/118 wide; Character widest with largest knob, 100% value and three GR bars. Bypass = leaf face-down.
+FORM: Tab Board (rw-manual-acetate-tab-board), challenger win. seed:908cad218f209d74
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance

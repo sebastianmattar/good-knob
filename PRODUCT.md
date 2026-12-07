@@ -1,0 +1,92 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Stack
+
+Two surfaces, two stacks (decided 2026-12-07):
+
+- **Plugin window:** JUCE Components with a custom LookAndFeel, inside the existing JUCE 9.0.7 CMake project (`plugin/`). A JUCE WebView UI was considered and declined; `JUCE_WEB_BROWSER` stays 0. This surface is not HTML. The web detector and browser tools don't apply to it. Verify it by building the Standalone target and capturing its window.
+- **Web page:** static HTML/CSS, no build step, hosted on GitHub Pages. That page and the GitHub repository are the product's only web presence: no other site or domain (decided 2026-12-07).
+- **Repository and releases:** one public GitHub repository named `good-knob`. The page is served from its `docs/` folder. GitHub Actions builds macOS (VST3, AU) and Windows (VST3) from the same CMake project on each release tag, and the builds go to GitHub Releases. `LICENSE` holds the AGPL-3.0 text.
+- **Measurement harness:** `measure/` (Python harness, renders, Live set) stays local and is gitignored as a whole. It is never published.
+
+## Users
+
+Musicians and engineers who mix in a DAW and want one processor on the mix bus that does EQ, multiband compression with saturation, and true-peak limiting. Good Knob will be released publicly and for free, so these users are strangers who install it from the web page. Nothing more specific about the audience (genre, experience level, DAW) has been established yet.
+
+## Product Purpose
+
+Good Knob is a free, open-source (AGPLv3) mix-bus processor for macOS (VST3, AU, Standalone) and Windows (VST3, Standalone). Its signal chain is input gain → 3-band EQ → Character (a 3-band mid/side compressor with per-band sine saturation, amount 0–200 %) → true-peak limiter → output gain. Its sound is fitted to a reference commercial plugin by black-box measurement only: test signals go in, the outputs are measured, and Good Knob's own DSP is fitted to the results. Nothing is decompiled or copied.
+
+For the project, success means the plugin nulls deeply against renders of the reference, stage by stage and for the whole chain, and that the stages still open get closed (see Capabilities and Constraints).
+
+## Positioning
+
+Every stage is fitted by measurement, and the fit is published as a number: the null depth against the reference for each stage. The plugin's source is open, while the measurement harness that produced the numbers stays private. A neighbouring "analog-style bus processor" can't truthfully claim measured null depths per stage and open source together.
+
+Public material never names the reference plugin (decided 2026-12-07). The positioning stands on the method and the numbers alone: "fitted to a commercial mix-bus processor by measurement", never which one.
+
+## Operating Context
+
+- Runs inside a DAW host or as the Standalone app, on macOS (VST3, AU) and Windows (VST3); both are target platforms (decided 2026-12-07). Only the macOS build exists so far (installed to `~/Library/Audio/Plug-Ins`); the Windows build is not set up yet. The window has to look the same on both, so fonts are embedded rather than taken from the system.
+- Sits on the mix bus. The host shows and automates the parameters with its own generic display: Character appears there as 0–1, while the plugin window shows it as amount 0–200 % (amount = 200 × parameter).
+- Reports its stages' latency to the host.
+- The development loop runs through Ableton Live at 48 kHz: render the test reel through the reference, analyse, fit one stage, rebuild, match the plugin against every render, then null-test on real music. `measure/RENDERING.md` documents it (local only, like all of `measure/`).
+
+## Capabilities and Constraints
+
+**Controls** (parameter names, ranges and defaults are fixed by the fit and by saved sessions; UI work never changes IDs, ranges, tapers or defaults):
+
+| Control | Range | Default |
+|---|---|---|
+| Input Gain | ±12 dB | 0 |
+| Output Gain | ±12 dB | 0 |
+| EQ Low / Mid / High Gain | ±6 dB each | 0 |
+| EQ Bypass | on/off | off |
+| Character | 0–1, shown as amount 0–200 % | 0.5 (100 %) |
+| Character Bypass | on/off | off |
+| Limiter Input Gain | 0–12 dB, exponential taper `12·(e^(0.629x)−1)/(e^0.629−1)` | 5 dB |
+| Limiter Bypass | on/off | off |
+
+Host-facing values are formatted to three decimals with no unit label, which the measurement harness depends on. The plugin window may show units itself.
+
+**Metering data available:** the Character stage exposes gain reduction for the low, mid and high bands (`Character::gainReductionDb()`), and the limiter exposes its gain reduction (`TruePeakLimiter::gainReductionDb()`). Neither reaches an editor yet; doing so needs a thread-safe handoff from the audio thread.
+
+**Not implemented:** Good Knob has no external sidechain, so the window shows no sidechain control.
+
+**Current window:** JUCE's `GenericAudioProcessorEditor` placeholder (`PluginProcessor.cpp`), one slider per parameter.
+
+**Terminology:** Character, amount, Limiter Input Gain (the limiter's drive), bypass (per stage), null / null depth, render, reel.
+
+**Open model facts:** Character amounts between 0, 100 and 200 % are interpolated until the Character reel is rendered and fitted. The high band's release is not fitted yet. Input above 0 dBFS into Character holds only to −38 dB. Constants given in samples were measured at 48 kHz only.
+
+**Licensing:** JUCE is used under AGPLv3, so the release is AGPLv3 (`LICENSE`), and the plugin's source must be available to users. The local measurement harness is not part of the plugin and is not published.
+
+**Undecided product facts:** the GitHub account, and therefore the repository URL the window's source link and the page point to (the repository doesn't exist yet); code signing and notarization for release.
+
+## Brand Commitments
+
+- **Own name, UI and code.** Nothing of the reference's name, window, layout or code is copied. If the plugin window resembles the reference's window, that is a defect.
+- **The public name is "Good Knob"** (decided 2026-12-07). It is what users see in the plugin window, on the web page and in the release. The code was renamed from the working name "BusModel" the same day: CMake target `GoodKnob`, `PRODUCT_NAME "Good Knob"`, plugin code `Gdkn`, state tag `GoodKnob`.
+- **The maker is Sebastian Mattar** (decided 2026-12-07): `COMPANY_NAME "Sebastian Mattar"`, manufacturer code `Smtr`, bundle ID `com.sebastianmattar.goodknob`.
+- **The reference is never named** in anything public: the plugin window, the web page, the repository (code, file names, git history), release notes (decided 2026-12-07).
+
+## Evidence on Hand
+
+- **Null-test results per stage** (README; `measure/results/match/*.json`, `measure/results/fit/*.json`): bypass path −127 dB (render 02); EQ −124 to −128 dB (renders 03, 06–11); limiter −107 dB (renders 05, 14) and, at +12 dB drive, −107 dB on level steps, −98 dB on tones, −51 dB on noise (render 15); Character −51 / −48 / −61 / −51 dB overall (renders 04 / 13 / 12 / 01), −57 to −68 dB per test on tones, level steps and stereo noise.
+- **Measurement plots** of the plugin (`measure/results/clone/*.png`): frequency response, dynamics, multiband, stereo and static curves. They are regenerable and gitignored (local only).
+- **Renders of the reference** (`measure/renders/*.wav`): local and gitignored. They are audio produced by a commercial plugin; publishing them is not approved.
+- **Absent, never to be fabricated:** a designed UI, a logo or wordmark, audio demos or before/after examples, users, testimonials, reviews, download counts, a Windows build, and any listening or blind-test results.
+
+## Product Principles
+
+1. **Measured, not claimed.** Any statement about how close Good Knob gets cites a null depth the repository actually measured, at the depth measured. Open items stay labelled open.
+2. **Its own instrument.** Good Knob's identity owes nothing to the reference. Resemblance is a defect, not a tribute.
+3. **Only what exists.** The window and the page show the controls, meters and stages the plugin really implements, and no more.
+4. **Sessions don't break.** Parameter IDs, ranges, tapers and defaults are fixed by the fit and by users' saved projects. UI and naming changes never touch them.
+5. **Open by licence.** The plugin's source is part of what is released, and the web page and the window point to it. The measurement harness is not released; only its numbers are.
