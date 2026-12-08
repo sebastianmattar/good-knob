@@ -252,6 +252,7 @@ private:
     // Two identical bilinear (pre-warped) 2nd-order low-passes = LR4 when q = 1/sqrt(2).
     void designLowpass (Biquad& bq, double hz, double q) const
     {
+        hz = std::min (hz, 0.45 * sr);   // below Nyquist, whatever the sample rate
         const double K = std::tan (juce::MathConstants<double>::pi * hz / sr);
         const double norm = 1.0 / (1.0 + K / q + K * K);
         bq.b0 = K * K * norm;

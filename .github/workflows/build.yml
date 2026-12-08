@@ -1,6 +1,6 @@
-# Builds Good Knob for macOS (VST3, AU, Standalone; universal arm64 + x86_64) and Windows
-# (VST3, Standalone), validates the plugins with pluginval (and auval on macOS), and keeps the
-# zipped builds as workflow artifacts. A tag vX.Y.Z (matching the version in
+# Builds Good Knob for macOS (VST3, AU, CLAP, Standalone; universal arm64 + x86_64), Windows
+# and Linux (VST3, CLAP, Standalone), validates the plugins with pluginval and clap-validator
+# (and auval on macOS), and keeps the zipped builds as workflow artifacts. A tag vX.Y.Z (matching the version in
 # plugin/CMakeLists.txt) also publishes them as a GitHub release.
 #
 # macOS builds are signed ad hoc, not notarized: see "Installing" in README.md.
@@ -19,6 +19,7 @@ permissions:
 
 env:
   PLUGINVAL_VERSION: v1.0.4
+  CLAP_VALIDATOR_VERSION: "0.4.1"
 
 jobs:
   build:
@@ -35,10 +36,17 @@ jobs:
               "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
               -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
             pluginval: pluginval_macOS.zip
+            clapval: macos-universal
           - name: Windows
             os: windows-latest
             configure: -A x64
             pluginval: pluginval_Windows.zip
+            clapval: windows
+          - name: Linux
+            os: ubuntu-22.04
+            configure: -G Ninja -DCMAKE_BUILD_TYPE=Release
+            pluginval: pluginval_Linux.zip
+            clapval: ubuntu-22.04
     defaults:
       run:
         shell: bash
@@ -55,6 +63,14 @@ jobs:
             exit 1
           fi
 
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ninja-build xvfb libasound2-dev libjack-jackd2-dev libfreetype-dev \
+            libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev \
+            libxrandr-dev libxrender-dev libgl1-mesa-dev
+
       - name: Configure
         run: cmake -S plugin -B build ${{ matrix.configure }}
 
@@ -67,7 +83,7 @@ jobs:
       - name: Sign (ad hoc)
         if: runner.os == 'macOS'
         run: |
-          for b in "VST3/Good Knob.vst3" "AU/Good Knob.component" "Standalone/Good Knob.app"; do
+          for b in "VST3/Good Knob.vst3" "AU/Good Knob.component" "CLAP/Good Knob.clap" "Standalone/Good Knob.app"; do
             codesign --force --deep --sign - "build/GoodKnob_artefacts/Release/$b"
             codesign --verify --deep --strict --verbose=2 "build/GoodKnob_artefacts/Release/$b"
           done
@@ -76,10 +92,26 @@ jobs:
         run: |
           curl -sSLo pluginval.zip "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL_VERSION/${{ matrix.pluginval }}"
           unzip -q pluginval.zip -d pluginval
-          if [[ "$RUNNER_OS" == macOS ]]; then pv=pluginval/pluginval.app/Contents/MacOS/pluginval; else pv=pluginval/pluginval.exe; fi
-          "$pv" --strictness-level 10 --skip-gui-tests \
-                --sample-rates 44100,48000,96000,192000 --block-sizes 32,64,256,512,1024,4096 \
-                --validate "build/GoodKnob_artefacts/Release/VST3/Good Knob.vst3"
+          case "$RUNNER_OS" in
+            macOS) pv=pluginval/pluginval.app/Contents/MacOS/pluginval ;;
+            Windows) pv=pluginval/pluginval.exe ;;
+            *) pv="xvfb-run -a pluginval/pluginval"; chmod +x pluginval/pluginval ;;
+          esac
+          $pv --strictness-level 10 --skip-gui-tests \
+              --sample-rates 44100,48000,96000,192000 --block-sizes 32,64,256,512,1024,4096 \
+              --validate "build/GoodKnob_artefacts/Release/VST3/Good Knob.vst3"
+
+      - name: clap-validator
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir clapval && cd clapval
+          gh release download "$CLAP_VALIDATOR_VERSION" -R free-audio/clap-validator -p "*${{ matrix.clapval }}.zip"
+          unzip -q ./*.zip
+          for t in ./*.tar.gz; do [[ -e "$t" ]] && tar xzf "$t"; done
+          cv=$(find . -type f \( -name clap-validator -o -name clap-validator.exe \) | head -1)
+          chmod +x "$cv"
+          "$cv" validate "$GITHUB_WORKSPACE/build/GoodKnob_artefacts/Release/CLAP/Good Knob.clap"
 
       - name: auval
         if: runner.os == 'macOS'
@@ -95,15 +127,18 @@ jobs:
           out="Good-Knob-${{ steps.version.outputs.version }}-${{ matrix.name }}"
           mkdir -p "dist/$out"
           cd build/GoodKnob_artefacts/Release
-          if [[ "$RUNNER_OS" == macOS ]]; then
-            cp -R "VST3/Good Knob.vst3" "AU/Good Knob.component" "Standalone/Good Knob.app" "$GITHUB_WORKSPACE/dist/$out/"
-            cp "$GITHUB_WORKSPACE/LICENSE" "$GITHUB_WORKSPACE/dist/$out/"
-            cd "$GITHUB_WORKSPACE/dist" && ditto -c -k --keepParent "$out" "$out.zip"
-          else
-            cp -R "VST3/Good Knob.vst3" "Standalone/Good Knob.exe" "$GITHUB_WORKSPACE/dist/$out/"
-            cp "$GITHUB_WORKSPACE/LICENSE" "$GITHUB_WORKSPACE/dist/$out/"
-            cd "$GITHUB_WORKSPACE/dist" && 7z a -tzip "$out.zip" "$out" > /dev/null
-          fi
+          cp "$GITHUB_WORKSPACE/LICENSE" "$GITHUB_WORKSPACE/dist/$out/"
+          case "$RUNNER_OS" in
+            macOS)
+              cp -R "VST3/Good Knob.vst3" "AU/Good Knob.component" "CLAP/Good Knob.clap" "Standalone/Good Knob.app" "$GITHUB_WORKSPACE/dist/$out/"
+              cd "$GITHUB_WORKSPACE/dist" && ditto -c -k --keepParent "$out" "$out.zip" ;;
+            Windows)
+              cp -R "VST3/Good Knob.vst3" "CLAP/Good Knob.clap" "Standalone/Good Knob.exe" "$GITHUB_WORKSPACE/dist/$out/"
+              cd "$GITHUB_WORKSPACE/dist" && 7z a -tzip "$out.zip" "$out" > /dev/null ;;
+            *)
+              cp -R "VST3/Good Knob.vst3" "CLAP/Good Knob.clap" "Standalone/Good Knob" "$GITHUB_WORKSPACE/dist/$out/"
+              cd "$GITHUB_WORKSPACE/dist" && zip -qry "$out.zip" "$out" ;;
+          esac
 
       - uses: actions/upload-artifact@v7
         with:
@@ -130,4 +165,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" dist/*.zip \
             --repo "$GITHUB_REPOSITORY" \
             --title "Good Knob ${GITHUB_REF_NAME#v}" \
-            --notes "Builds for macOS (VST3, AU, Standalone; Apple Silicon and Intel) and Windows (VST3, Standalone). The macOS builds are signed ad hoc but not notarized, and the Windows builds are unsigned: see Installing in the README."
+            --notes "Builds for macOS (VST3, AU, CLAP, Standalone; Apple Silicon and Intel), Windows and Linux (VST3, CLAP, Standalone). The macOS builds are signed ad hoc but not notarized, and the Windows builds are unsigned: see Installing in the README."

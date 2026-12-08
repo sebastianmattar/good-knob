@@ -69,9 +69,11 @@ private:
 
         using AC = juce::dsp::IIR::ArrayCoefficients<double>;
         const auto& c = model::eq;
-        const auto low = AC::makeLowShelf (sr, c.lowShelfHz, c.lowShelfQ, juce::Decibels::decibelsToGain (lowDb));
-        const auto mid = AC::makePeakFilter (sr, c.midHz, c.midQ, juce::Decibels::decibelsToGain (midDb));
-        const auto high = AC::makeHighShelf (sr, c.highShelfHz, c.highShelfQ, juce::Decibels::decibelsToGain (highDb));
+        // below Nyquist, whatever the sample rate (at absurdly low rates the designs would blow up)
+        auto f = [this] (double hz) { return std::min (hz, 0.45 * sr); };
+        const auto low = AC::makeLowShelf (sr, f (c.lowShelfHz), c.lowShelfQ, juce::Decibels::decibelsToGain (lowDb));
+        const auto mid = AC::makePeakFilter (sr, f (c.midHz), c.midQ, juce::Decibels::decibelsToGain (midDb));
+        const auto high = AC::makeHighShelf (sr, f (c.highShelfHz), c.highShelfQ, juce::Decibels::decibelsToGain (highDb));
         for (auto& channel : filters)
         {
             channel[0].set (low);

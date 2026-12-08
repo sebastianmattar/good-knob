@@ -13,6 +13,18 @@ FetchContent_Declare(JUCE
     GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(JUCE)
 
+# CLAP, which JUCE doesn't build itself: free-audio's extension, pinned (it brings clap and
+# clap-helpers as submodules)
+FetchContent_Declare(clap-juce-extensions
+    GIT_REPOSITORY https://github.com/free-audio/clap-juce-extensions.git
+    GIT_TAG 1a1f724153f7
+    GIT_SUBMODULES_RECURSE TRUE)
+FetchContent_GetProperties(clap-juce-extensions)
+if(NOT clap-juce-extensions_POPULATED)
+    FetchContent_Populate(clap-juce-extensions)
+    add_subdirectory(${clap-juce-extensions_SOURCE_DIR} ${clap-juce-extensions_BINARY_DIR} EXCLUDE_FROM_ALL)
+endif()
+
 juce_add_plugin(GoodKnob
     COMPANY_NAME "Sebastian Mattar"
     BUNDLE_ID com.sebastianmattar.goodknob
@@ -40,6 +52,10 @@ juce_add_binary_data(GoodKnobFonts SOURCES
 
 target_include_directories(GoodKnob PRIVATE Source)
 
+clap_juce_extensions_plugin(TARGET GoodKnob
+    CLAP_ID "com.sebastianmattar.goodknob"
+    CLAP_FEATURES audio-effect mastering equalizer compressor limiter distortion stereo)
+
 # The commit the build comes from, shown next to the version in the window
 set(GOODKNOB_GENERATED "${CMAKE_BINARY_DIR}/generated")
 add_custom_target(GoodKnobGitSha
@@ -51,7 +67,7 @@ add_dependencies(GoodKnob GoodKnobGitSha)
 # macOS: sign each bundle ad hoc once the build has finished adding to it (the VST3 helper writes
 # moduleinfo.json after JUCE's own signing, which breaks the seal). Not notarized; see README.
 if(APPLE)
-    foreach(format IN ITEMS VST3 AU Standalone)
+    foreach(format IN ITEMS VST3 AU Standalone CLAP)
         add_custom_command(TARGET GoodKnob_${format} POST_BUILD
             COMMAND codesign --force --deep --sign - "$<TARGET_BUNDLE_DIR:GoodKnob_${format}>"
             COMMENT "Signing the ${format} bundle ad hoc")
