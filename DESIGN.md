@@ -55,6 +55,10 @@ typography:
     fontSize: "15px"
     fontWeight: 700
     lineHeight: 1.3
+  tip:
+    fontFamily: "Barlow Semi Condensed, Arial Narrow, sans-serif"
+    fontSize: "14px"
+    fontWeight: 500
   value-hero:
     fontFamily: "Overpass Mono, ui-monospace, monospace"
     fontSize: "22px"
@@ -106,10 +110,12 @@ rounded:
 spacing:
   focus-offset: "3px"
   board-gap: "6px"
+  caption-gap: "8px"
   leaf-inset: "10px"
   foot-inset: "12px"
   panel-inset: "14px"
   gutter: "24px"
+  header-gap: "48px"
 components:
   stage-board:
     backgroundColor: "{colors.grass}"
@@ -163,6 +169,43 @@ components:
   mode-segment-selected:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.milk}"
+  compare-segment:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    typography: "{typography.key}"
+    rounded: "{rounded.none}"
+    width: "31px"
+    height: "24px"
+  compare-segment-selected:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.milk}"
+  copy-key:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    typography: "{typography.key}"
+    rounded: "{rounded.none}"
+    width: "76px"
+    height: "24px"
+  match-key:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    typography: "{typography.key}"
+    rounded: "{rounded.none}"
+    width: "124px"
+    height: "24px"
+  match-key-on:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.milk}"
+  out-readout:
+    textColor: "{colors.ink}"
+    typography: "{typography.readout}"
+    height: "16px"
+  tooltip:
+    backgroundColor: "{colors.milk}"
+    textColor: "{colors.ink}"
+    typography: "{typography.tip}"
+    rounded: "{rounded.none}"
+    padding: "6px 10px"
   knob-cap:
     backgroundColor: "{colors.cap-white}"
     textColor: "{colors.ink}"
@@ -184,17 +227,17 @@ components:
 <!-- impeccable:design-map -->
 Name: Good Knob
 Colors: primary: ink #16171a; secondary: oxide-orange #e2702a; tertiary: vermilion #c22d17; neutral: milk #eeebe3; secondary: chrome-yellow #f0c232; secondary: grass #4c9844; secondary: teal #17979a (+10 more in the sidecar)
-Fonts: Barlow Semi Condensed (wordmark, tab, label, label-sm, key, row-name); Overpass Mono (value-hero, value, readout, mono-small, scale); Literata (headline, title, body, body-small)
-Spacing: focus-offset 3px, board-gap 6px, leaf-inset 10px, foot-inset 12px, panel-inset 14px, gutter 24px
+Fonts: Barlow Semi Condensed (wordmark, tab, label, label-sm, key, row-name, tip); Overpass Mono (value-hero, value, readout, mono-small, scale); Literata (headline, title, body, body-small)
+Spacing: focus-offset 3px, board-gap 6px, caption-gap 8px, leaf-inset 10px, foot-inset 12px, panel-inset 14px, gutter 24px, header-gap 48px
 Radius: none 0px, tab 5px
 North Star: "The Manual's Tab Rail"
 Rules:
 - The One Board, One Hue Rule. A stage hue fills that stage's board and tab and nothing else.
-- The Vermilion Means Over Rule. Vermilion marks an over (or, on future surfaces, an error).
+- The Vermilion Means Over Rule. Vermilion marks an over (or, on future surfaces, an error): the Out meter caps, the OVER flag, and the dBTP value above 0 dBTP.
 - The Never Tinted Prose Rule. On a violet surface, quiet text is Ink Quiet, never violet: tinted text there reads as a link.
-- The Three Voices Rule. Grotesk names, mono reports, serif explains.
+- The Three Voices Rule. Grotesk names, mono reports, serif explains. The window has no serif, so its only sentences, the tooltips, are the grotesk at 500 in sentence case.
 - The True Minus Rule. Negative numbers use the minus sign (U+2212), never a hyphen; signed gains carry an explicit "+"; a level below the meter floor is an em dash.
-- The Shared Rows Rule. Controls, meters, readouts and bypass keys sit on the same horizontal rows across all boards.
+- The Shared Rows Rule. Controls, meters, readouts and bypass keys sit on the same horizontal rows across all boards. The mode-row band holds the Limiter's mode segments and the Out readouts.
 - The One Short Shadow Rule. Only an acetate leaf casts a shadow, and only its own 2px edge.
 - The Square Except Tabs Rule. Corner radius is 0 everywhere except index tabs (5px).
 - The Two Frames Rule. No easing anywhere.
@@ -209,5 +252,5 @@ Don't:
 - Don't put small caps eyebrows or kickers above headings; captions name a control or a meter directly.
 Do:
 - Do give each stage one board hue, used for its board and tab only.
-- (+5 more)
+- (+6 more)
 Full: .impeccable/design-full.md (read a section when you need its detail)

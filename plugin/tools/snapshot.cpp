@@ -7,9 +7,12 @@ namespace
 {
 struct Feed   // representative meter activity, re-fed every few milliseconds like the audio thread would
 {
-    float inDb = -9.0f, outDb = -1.4f, gr[3] { 2.2f, 3.6f, 1.1f }, lim = 1.8f;
+    float inDb = -9.0f, outDb = -1.4f, gr[3] { 2.2f, 3.6f, 1.1f }, lim = 1.8f, lufs = -9.4f, truePeak = -0.6f, match = 0.0f;
     void apply (GoodKnobProcessor& p) const
     {
+        p.meters.outLufs = lufs;
+        p.meters.outTruePeak = juce::Decibels::decibelsToGain (truePeak);
+        p.meters.matchDb = match;
         p.meters.inPeak[0] = juce::Decibels::decibelsToGain (inDb);
         p.meters.inPeak[1] = juce::Decibels::decibelsToGain (inDb - 1.7f);
         p.meters.outPeak[0] = juce::Decibels::decibelsToGain (outDb);
@@ -47,6 +50,24 @@ void hover (juce::Component& content, juce::Point<float> at)
     const auto now = juce::Time::getCurrentTime();
     juce::MouseEvent e (src, at, {}, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &content, &content, now, at, now, 0, false);
     content.mouseMove (e);
+}
+
+// Shows the tooltip of the control titled `title`, as the window's tooltip window would after
+// the hover delay. Saved straight after, since the tooltip window hides it again once its timer
+// sees the mouse elsewhere.
+void showTip (juce::Component& content, const juce::String& title)
+{
+    auto* target = findByTitle (content, title);
+    auto* client = dynamic_cast<juce::SettableTooltipClient*> (target);
+    for (auto* c : content.getChildren())
+        if (auto* tip = dynamic_cast<juce::TooltipWindow*> (c); tip != nullptr && client != nullptr)
+            tip->displayTip (target->localPointToGlobal (target->getLocalBounds().getCentre().translated (10, 4)), client->getTooltip());
+}
+
+void hideTips (juce::Component& content)
+{
+    for (auto* c : content.getChildren())
+        if (auto* tip = dynamic_cast<juce::TooltipWindow*> (c)) tip->hideTip();
 }
 
 void save (juce::Component& c, const juce::File& f, float scale)
@@ -145,8 +166,39 @@ int main (int argc, char** argv)
         ed->removeFromDesktop();
     }
 
+    // Match Loudness on, slot B selected, with the tooltip of the match key showing; then the
+    // readouts' tooltip, which has to stay inside the window at its right edge.
+    juce::Component::unfocusAllComponents();
+    hover (content, { 5.0f, 5.0f });
+    if (auto* b = dynamic_cast<juce::Button*> (findByTitle (content, "Compare B")))
+    {
+        b->triggerClick();
+        setParam (proc, params::matchLoudness, 1.0f);
+        Feed matched = feed; matched.match = -6.7f; matched.lufs = -16.1f; matched.truePeak = 0.9f;   // a true peak is never below the sample peak (+0.6)
+        pump (proc, matched, 150);
+        std::cout << "compare slot " << proc.compareSlot() << ", match " << proc.apvts.getParameter (params::matchLoudness)->getCurrentValueAsText() << "\n";
+        showTip (content, "Match loudness");
+        save (*ed, dir.getChildFile ("match-b-tip-2x.png"), 2.0f);
+        showTip (content, "Output loudness and true peak");
+        save (*ed, dir.getChildFile ("readouts-tip-2x.png"), 2.0f);
+        hideTips (content);
+        setParam (proc, params::matchLoudness, 0.0f);
+    }
+
+    // The copy key just clicked ("COPIED"), holding keyboard focus.
+    if (auto* c = dynamic_cast<juce::Button*> (findByTitle (content, "Copy to A")))
+    {
+        ed->addToDesktop (0); ed->setVisible (true);
+        c->triggerClick();
+        c->grabKeyboardFocus();
+        pump (proc, feed, 100);
+        save (*ed, dir.getChildFile ("copied-focus-2x.png"), 2.0f);
+        ed->removeFromDesktop();
+    }
+
     // Smallest and largest window sizes.
     ed->setSize (720, 450);  pump (proc, feed, 60); save (*ed, dir.getChildFile ("window-75pct-2x.png"), 2.0f);
+    showTip (content, "Character amount"); save (*ed, dir.getChildFile ("window-75pct-tip-2x.png"), 2.0f); hideTips (content);
     ed->setSize (1920, 1200); pump (proc, feed, 60); save (*ed, dir.getChildFile ("window-200pct.png"), 1.0f);
 
     ed.reset();

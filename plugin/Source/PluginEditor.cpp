@@ -40,7 +40,7 @@ constexpr float faceDownAlpha = 0.86f;
 float textWidth (const juce::Font& f, const String& s) { return juce::GlyphArrangement::getStringWidth (f, s); }
 
 // ---- numbers ----
-const String minus = String::fromUTF8 ("\xe2\x88\x92");
+const String minus = String::fromUTF8 ("\xe2\x88\x92"), plusMinus = String::fromUTF8 ("\xc2\xb1");
 String signedDb (double v)
 {
     const double r = std::round (v * 10.0) / 10.0;
@@ -202,6 +202,57 @@ struct Look final : juce::LookAndFeel_V4
     }
     int getPopupMenuBorderSize() override { return 1; }
 
+    // Tooltips: a slip of milk with a 1 px ink rule, like the size menu; sentences in the
+    // label face (the window has no serif), at most 240 px wide, the lines balanced: the
+    // narrowest width that still needs no more lines. No shadow.
+    static juce::TextLayout tipLayout (const String& text)
+    {
+        juce::AttributedString a;
+        a.append (text, font (Face::label, 14.0f), ink);
+        juce::TextLayout l;
+        l.createLayout (a, 240.0f);
+        if (const int lines = l.getNumLines(); lines > 1)
+        {
+            float narrow = 100.0f, wide = 240.0f;
+            for (int i = 0; i < 10; ++i)
+            {
+                const float w = (narrow + wide) * 0.5f;
+                juce::TextLayout t;
+                t.createLayout (a, w);
+                (t.getNumLines() > lines ? narrow : wide) = w;
+            }
+            l.createLayout (a, wide);
+        }
+        return l;
+    }
+    static float tipWidth (const juce::TextLayout& l)
+    {
+        float w = 0.0f;
+        for (int i = 0; i < l.getNumLines(); ++i) w = juce::jmax (w, l.getLine (i).getLineBoundsX().getLength());
+        return w;
+    }
+    // Above the pointer, so the slip never covers the value under a knob; below it only where
+    // there is no room above (the header). The Out readouts (tipBelow) get their slip under the
+    // zone and left of the Out board, 6 px clear of its edge (the leaf is inset 10 px), so it
+    // covers neither numbers nor the Out meters.
+    Rectangle<int> tipBelow;
+    Rectangle<int> getTooltipBounds (const String& text, juce::Point<int> at, Rectangle<int> area) override
+    {
+        const auto l = tipLayout (text);
+        const int w = (int) std::ceil (tipWidth (l)) + 20, h = (int) std::ceil (l.getHeight()) + 12;
+        const int above = at.y - h - 10;
+        if (tipBelow.contains (at))   // under the zone and clear of its board, so the meters there stay whole
+            return Rectangle<int> (tipBelow.getX() - 16 - w, tipBelow.getBottom() + 6, w, h).constrainedWithin (area);
+        return Rectangle<int> (at.x > area.getCentreX() ? at.x - w - 8 : at.x + 12, above >= area.getY() ? above : at.y + 20, w, h)
+                   .constrainedWithin (area);
+    }
+    void drawTooltip (Graphics& g, const String& text, int w, int h) override
+    {
+        g.fillAll (milk);
+        g.setColour (ink); g.drawRect (0, 0, w, h, 1);
+        tipLayout (text).draw (g, Rectangle<float> (10.0f, 6.0f, (float) w - 20.0f, (float) h - 12.0f));
+    }
+
     void drawCornerResizer (Graphics& g, int w, int h, bool over, bool dragging) override
     {
         g.setColour (ink.withAlpha (over || dragging ? 0.9f : 0.4f));
@@ -279,6 +330,64 @@ struct ModeButton final : juce::Button
     }
 };
 
+// A one-shot header key (the compare copy): ink-outlined like the size box, key type.
+struct HeaderKey final : juce::Button
+{
+    explicit HeaderKey (const String& name) : Button (name) { setWantsKeyboardFocus (true); }
+    void paintButton (Graphics& g, bool over, bool down) override
+    {
+        auto r = getLocalBounds().toFloat();
+        if (down || over) { g.setColour (down ? ink : ink.withAlpha (0.1f)); g.fillRect (r); }
+        g.setColour (ink); g.drawRect (r, 1.5f);
+        g.setColour (down ? milk : ink); g.setFont (capsFont (13.0f));
+        g.drawText (getButtonText(), r, Justification::centred);
+        if (hasKeyboardFocus (false)) focusRing (g, r.reduced (3.5f), down ? milk : ink);
+    }
+};
+
+// Match Loudness, a toggle key like the bypass keys: "MATCH LOUDNESS" off; on, ink-filled,
+// "MATCHED" and the correction it applies now, in mono.
+struct MatchKey final : juce::Button
+{
+    MatchKey() : Button ("Match loudness")
+    {
+        setTitle ("Match loudness");
+        setClickingTogglesState (true);
+        setWantsKeyboardFocus (true);
+    }
+    float correctionDb = 0.0f;   // as heard, rounded to 0.1 dB
+    void paintButton (Graphics& g, bool over, bool down) override
+    {
+        auto r = getLocalBounds().toFloat();
+        const bool on = getToggleState(), filled = on || down;
+        if (filled || over) { g.setColour (filled ? ink : ink.withAlpha (0.1f)); g.fillRect (r); }
+        g.setColour (ink); g.drawRect (r, 1.5f);
+        g.setColour (filled ? milk : ink);
+        if (on)
+        {
+            const auto name = capsFont (13.0f), value = font (Face::monoBold, 12.0f);
+            const String v = signedDb (correctionDb);
+            const float wn = textWidth (name, "MATCHED"), wv = textWidth (value, v), gap = 6.0f;
+            const float x = r.getCentreX() - (wn + gap + wv) * 0.5f;
+            const float baseline = r.getCentreY() + (name.getAscent() - name.getDescent()) * 0.5f;   // where centred caps sit
+            g.setFont (name);  g.drawSingleLineText ("MATCHED", juce::roundToInt (x), juce::roundToInt (baseline));
+            g.setFont (value); g.drawSingleLineText (v, juce::roundToInt (x + wn + gap), juce::roundToInt (baseline));
+        }
+        else
+        {
+            g.setFont (capsFont (13.0f));
+            g.drawText ("MATCH LOUDNESS", r, Justification::centred);
+        }
+        if (hasKeyboardFocus (false)) focusRing (g, r.reduced (3.5f), filled ? milk : ink);
+    }
+};
+
+// An area of painted readouts that carries a tooltip (clicks pass to the window).
+struct TipZone final : juce::Component, juce::SettableTooltipClient
+{
+    TipZone() { setInterceptsMouseClicks (true, false); }
+};
+
 // The header's source link: an underlined caps label that opens the repository in the browser.
 juce::Font linkFont() { return capsFont (11.0f); }
 struct LinkButton final : juce::Button
@@ -331,12 +440,13 @@ public:
 
         enum Kind { gain, eq, amount, drive };
         auto knob = [&] (const char* id, Stage st, const char* caption, const char* detail, const char* title,
-                         int size, int boxH, double valueSize, int top, Kind kind)
+                         int size, int boxH, double valueSize, int top, Kind kind, const String& about)
         {
             auto& k = *knobs.emplace_back (std::make_unique<Knob>());
             k.stage = st; k.caption = caption; k.detail = detail;
             k.face = { centreX (st) - size / 2, top, size, size };
             auto& s = k.s;
+            describe (s, about + String::fromUTF8 (". A double\xc2\xa0" "click resets it."));   // before the value box is made, which copies the tooltip
             s.getProperties().set ("valueSize", valueSize);
             s.getProperties().set ("bipolar", kind == gain || kind == eq);
             addAndMakeVisible (s);   // first, so the value box below is made by this window's look
@@ -369,7 +479,9 @@ public:
         {
             auto& b = *bypasses.emplace_back (std::make_unique<Bypass>());
             b.stage = st;
-            b.b.setTitle (String (st == sEq ? "EQ" : st == sCharacter ? "Character" : "Limiter") + " bypass");
+            const String name = st == sEq ? "EQ" : st == sCharacter ? "Character" : "Limiter";
+            b.b.setTitle (name + " bypass");
+            describe (b.b, "Bypasses " + String (st == sCharacter ? "" : "the ") + name + ". Its settings stay as they are.");
             const auto leaf = leafRect (st);
             b.b.setBounds (leaf.getX() + 12, rowFoot - 4, leaf.getWidth() - 24, footH + 8);
             b.b.setExplicitFocusOrder (order++);
@@ -378,26 +490,29 @@ public:
             addAndMakeVisible (b.b);
         };
 
-        knob (params::inputGain, sIn, "GAIN", "", "Input gain", 72, 22, 15, rowKnob, gain);
-        knob (params::eqLow, sEq, "LOW", "180 Hz", "EQ low, 180 hertz", 60, 20, 14, eqTop[0] + 18, eq);
-        knob (params::eqMid, sEq, "MID", "637 Hz", "EQ mid, 637 hertz", 60, 20, 14, eqTop[1] + 18, eq);
-        knob (params::eqHigh, sEq, "HIGH", "10 kHz", "EQ high, 10 kilohertz", 60, 20, 14, eqTop[2] + 18, eq);
+        knob (params::inputGain, sIn, "GAIN", "", "Input gain", 72, 22, 15, rowKnob, gain,
+              "Level into Good Knob, " + plusMinus + "12 dB. It sets how hard Character and the limiter work");
+        knob (params::eqLow, sEq, "LOW", "180 Hz", "EQ low, 180 hertz", 60, 20, 14, eqTop[0] + 18, eq, "Low shelf at 180 Hz, " + plusMinus + "6 dB");
+        knob (params::eqMid, sEq, "MID", "637 Hz", "EQ mid, 637 hertz", 60, 20, 14, eqTop[1] + 18, eq, "Wide bell at 637 Hz, " + plusMinus + "6 dB");
+        knob (params::eqHigh, sEq, "HIGH", "10 kHz", "EQ high, 10 kilohertz", 60, 20, 14, eqTop[2] + 18, eq, "High shelf at 10 kHz, " + plusMinus + "6 dB");
         bypass (params::eqBypass, sEq);
-        knob (params::character, sCharacter, "AMOUNT", "", "Character amount", 116, 30, 22, rowKnob, amount);
+        knob (params::character, sCharacter, "AMOUNT", "", "Character amount", 116, 30, 22, rowKnob, amount,
+              "Compression, saturation and width in three bands, 0 to 200 %. At 0 % the sound passes flat");
         bypass (params::characterBypass, sCharacter);
-        knob (params::limiterDrive, sLimiter, "INPUT GAIN", "", "Limiter input gain", 84, 22, 16, rowKnob, drive);
+        knob (params::limiterDrive, sLimiter, "INPUT GAIN", "", "Limiter input gain", 84, 22, 16, rowKnob, drive,
+              "Drive into the limiter, 0 to 12 dB: louder, with more limiting");
         {
             // Fitted | Clean, as wide as the bypass key below and sharing their middle edge
             const auto leaf = leafRect (sLimiter);
             const int x = leaf.getX() + 16, half = (leaf.getWidth() - 32) / 2;
             const char* const names[] = { "Fitted", "Clean" };
             const char* const about[] = { "The limiter as measured: loud and punchy",
-                                          "Steady on bass, no tail after a hit, true peaks at or below â" "0.1 dBTP" };
+                                          "Steady on bass, no tail after a hit, true peaks at or below " "\xe2\x88\x92" "0.1 dBTP" };
             for (int i = 0; i < 2; ++i)
             {
                 auto& m = *modes.emplace_back (std::make_unique<ModeButton> (names[i], i));
                 m.setTitle (String ("Limiter mode ") + names[i]);
-                m.setDescription (String::fromUTF8 (about[i]));
+                describe (m, String::fromUTF8 (about[i]));
                 m.setBounds (x + i * half, rowMode, half + (i == 0 ? 1 : 0), modeH);
                 m.setExplicitFocusOrder (order++);
                 m.onClick = [this, i] { modeAttachment->setValueAsCompleteGesture ((float) i); };
@@ -410,13 +525,46 @@ public:
             modeAttachment->sendInitialUpdate();
         }
         bypass (params::limiterBypass, sLimiter);
-        knob (params::outputGain, sOut, "GAIN", "", "Output gain", 72, 22, 15, rowKnob, gain);
+        knob (params::outputGain, sOut, "GAIN", "", "Output gain", 72, 22, 15, rowKnob, gain,
+              "Level out of Good Knob, after the limiter, " + plusMinus + "12 dB");
+        readouts.setTitle ("Output loudness and true peak");
+        describe (readouts, "The output's short-term loudness (the last 3 s) and its highest true peak. Click to reset the peak.");
+        readouts.setBounds (readoutArea());
+        look.tipBelow = readoutArea();
+        addAndMakeVisible (readouts);
 
-        sourceLink.setTitle ("Source code on GitHub");
-        sourceLink.setDescription ("Good Knob is free software under the GNU Affero General Public License v3");
-        sourceLink.setExplicitFocusOrder (order++);
-        sourceLink.setBounds (juce::roundToInt (footLinkX()) - 3, footBaseline - 14, juce::roundToInt (textWidth (linkFont(), sourceLink.getButtonText())) + 7, 21);
-        addAndMakeVisible (sourceLink);
+        {
+            // the header's listening group: COMPARE A | B with its copy key, then MATCH LOUDNESS
+            const auto h = headerLayout();
+            for (int i = 0; i < 2; ++i)
+            {
+                const String name = i == 0 ? "A" : "B";
+                auto& b = *compare.emplace_back (std::make_unique<ModeButton> (name, i));
+                b.setTitle ("Compare " + name);
+                describe (b, "Settings " + name + ". Oversampling and Match Loudness stay as they are when you switch.");
+                b.setBounds (h.compareX + i * (abW - 1), headerY, abW, headerH);
+                b.setExplicitFocusOrder (order++);
+                b.onClick = [this, i] { proc.selectCompareSlot (i); syncCompare(); };
+                addAndMakeVisible (b);
+            }
+            copyKey.setBounds (h.copyX, headerY, copyW, headerH);
+            copyKey.setExplicitFocusOrder (order++);
+            copyKey.onClick = [this]
+            {
+                proc.copyToOtherSlot();
+                copiedUntil = juce::Time::getMillisecondCounter() + 1200;
+                syncCompare();
+            };
+            addAndMakeVisible (copyKey);
+            syncCompare();
+
+            describe (matchKey, "Turns the output down to the loudness of the input, so bypassing compares like with like. "
+                                "It never turns the output up.");
+            matchKey.setBounds (h.matchX, headerY, matchW, headerH);
+            matchKey.setExplicitFocusOrder (order++);
+            matchAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (v, params::matchLoudness, matchKey);
+            addAndMakeVisible (matchKey);
+        }
         {
             // Oversampling 1x | 2x, built like the size segments, left of them
             const char* const about[] = { "Character's saturation at the sample rate",
@@ -425,8 +573,8 @@ public:
             {
                 auto& b = *oversampling.emplace_back (std::make_unique<ModeButton> (String (i + 1) + String::fromUTF8 ("\xc3\x97"), i, true));
                 b.setTitle ("Oversampling " + String (i + 1) + "x");
-                b.setDescription (about[i]);
-                b.setBounds (oversamplingX + i * 38, 20, 39, 24);
+                describe (b, about[i]);
+                b.setBounds (oversamplingX() + i * 38, 20, 39, 24);
                 b.setExplicitFocusOrder (order++);
                 b.onClick = [this, i] { oversamplingAttachment->setValueAsCompleteGesture ((float) i); };
                 addAndMakeVisible (b);
@@ -440,7 +588,14 @@ public:
         sizeButton.setBounds (sizeX, 20, sizeW, 24);
         sizeButton.setExplicitFocusOrder (order++);
         sizeButton.onClick = [this] { showSizeMenu(); };
+        describe (sizeButton, sizeButton.getDescription());
         addAndMakeVisible (sizeButton);
+
+        sourceLink.setTitle ("Source code on GitHub");
+        describe (sourceLink, "Opens Good Knob's source code on GitHub. Good Knob is free software under the GNU Affero General Public License v3.");
+        sourceLink.setExplicitFocusOrder (order++);
+        sourceLink.setBounds (juce::roundToInt (footLinkX()) - 3, footBaseline - 14, juce::roundToInt (textWidth (linkFont(), sourceLink.getButtonText())) + 7, 21);
+        addAndMakeVisible (sourceLink);
         addMouseListener (this, true);
         juce::Desktop::getInstance().addFocusChangeListener (this);
         applyVisibility();
@@ -457,6 +612,32 @@ public:
     std::function<void (float)> onScale;
     // Small print never renders below `floor` screen pixels, however small the window.
     float small (float base, float floor) const { return juce::jmax (base, floor / juce::jmax (0.5f, proc.editorScale)); }
+
+    // A control's tooltip, which is also its accessible description.
+    static void describe (juce::Component& c, const String& rawText)
+    {
+        // a number stays on one line with its unit, and a range with both ends
+        const String nbsp = String::fromUTF8 ("\xc2\xa0");
+        String text = rawText;
+        for (auto unit : { " %", " dB", " Hz", " kHz", " s)", " to " })
+            text = text.replace (unit, String (unit).replace (" ", nbsp));
+        c.setDescription (text);
+        if (auto* t = dynamic_cast<juce::SettableTooltipClient*> (&c)) t->setTooltip (text);
+    }
+
+    // The compare segments and copy key, after a switch or a copy (and from the timer).
+    void syncCompare()
+    {
+        const int slot = proc.compareSlot();
+        for (auto& b : compare) b->setToggleState (b->index == slot, juce::dontSendNotification);
+        const String other = slot == 0 ? "B" : "A";
+        copyKey.setButtonText (juce::Time::getMillisecondCounter() < copiedUntil ? "COPIED" : "COPY TO " + other);
+        if (copyKey.getTitle() != "Copy to " + other)
+        {
+            copyKey.setTitle ("Copy to " + other);
+            describe (copyKey, "Copies these settings to " + other + ", replacing what " + other + " held.");
+        }
+    }
 
     void syncScale()
     {
@@ -489,10 +670,20 @@ public:
         outNumber.feed (juce::jmax (outPeak[0].bar, outPeak[1].bar));
         const float gr[] = { take (proc.meters.grLow), take (proc.meters.grMid), take (proc.meters.grHigh), take (proc.meters.grLimiter) };
         for (int i = 0; i < 4; ++i) grHeld[i] = gr[i] > grHeld[i] ? gr[i] : grHeld[i] * 0.9f;
+        truePeakMax = juce::jmax (truePeakMax, take (proc.meters.outTruePeak));
+        outLufs = proc.meters.outLufs.load (std::memory_order_relaxed);
+        if (const float m = std::round (proc.meters.matchDb.load (std::memory_order_relaxed) * 10.0f) / 10.0f;
+            ! juce::approximatelyEqual (m, matchKey.correctionDb))
+        {
+            matchKey.correctionDb = m;
+            matchKey.repaint();
+        }
+        syncCompare();   // a host may load a state with the other slot selected
 
         if (motionPending()) animate();   // also catches bypass changes made by host automation
         for (int s : { (int) sIn, (int) sCharacter, (int) sLimiter, (int) sOut })
             repaint (leafRect (s).withTop (meterTop - 4).withBottom (rowFoot + footH + 2));
+        repaint (readoutArea());
     }
 
     void paint (Graphics& g) override
@@ -512,6 +703,7 @@ public:
     {
         const auto p = e.getEventRelativeTo (this).getPosition();
         if (overLatched && leafRect (sOut).withTop (meterTop).contains (p)) { overLatched = false; repaint(); }
+        if (readoutArea().contains (p)) { truePeakMax = 0.0f; repaint (readoutArea()); }
     }
 private:
     struct Knob
@@ -593,7 +785,8 @@ private:
         g.drawSingleLineText (ui::licence, juce::roundToInt (footLicenceX()), footBaseline);
         g.setFont (capsFont (11.0f));
         g.drawText ("SIZE", Rectangle<int> (sizeX - 68, 20, 60, 24), Justification::centredRight);
-        g.drawText ("OVERSAMPLING", Rectangle<int> (oversamplingX - 108, 20, 100, 24), Justification::centredRight);
+        g.drawText ("OVERSAMPLING", Rectangle<int> (oversamplingX() - 108, 20, 100, 24), Justification::centredRight);
+        g.drawText ("COMPARE", Rectangle<int> (headerLayout().compareX - 108, 20, 100, 24), Justification::centredRight);
     }
 
     // The header: the wordmark at the left, oversampling and size at the right.
@@ -607,7 +800,25 @@ private:
     static float footLicenceX() { return footLinkX() - 14.0f - textWidth (footSmall(), ui::licence); }
     static float footVersionX() { return footLicenceX() - 14.0f - textWidth (footSmall(), versionText()); }
     static constexpr int sizeW = 76, sizeX = 936 - sizeW;   // the size box ends flush with the Out board
-    static constexpr int oversamplingX = sizeX - 68 - 24 - 2 * 38 - 1;   // its two segments, 24 px left of "SIZE"
+    // The header's groups, right to left from the size box: each group ends 48 px clear of the
+    // next one's first mark (a caption's text or a key's edge). A caption sits 8 px before its
+    // control, and the copy key 8 px after the compare segments.
+    static constexpr int headerY = 20, headerH = 24, abW = 31, copyW = 76, matchW = 124, groupGap = 48;
+    static int captionX (int controlX, const char* text) { return juce::roundToInt ((float) (controlX - 8) - textWidth (capsFont (11.0f), text)); }
+    static int oversamplingX() { return captionX (sizeX, "SIZE") - groupGap - (2 * 38 + 1); }
+    struct HeaderLayout { int compareX, copyX, matchX; };
+    static HeaderLayout headerLayout()
+    {
+        const int oversamplingText = captionX (oversamplingX(), "OVERSAMPLING");
+        HeaderLayout h {};
+        h.matchX = oversamplingText - groupGap - matchW;
+        h.copyX = h.matchX - groupGap - copyW;
+        h.compareX = h.copyX - 8 - (2 * abW - 1);
+        return h;
+    }
+    // The Out leaf's loudness and true-peak readouts, in the band where the Limiter has its mode row.
+    static constexpr int rowLoudness = 266, readoutPitch = 18;
+    static Rectangle<int> readoutArea() { return leafRect (sOut).withY (rowLoudness - 4).withHeight (2 * readoutPitch + 6); }
 
     void paintStage (Graphics& g, int s)
     {
@@ -691,6 +902,7 @@ private:
             for (int i = 1; i < 3; ++i) g.fillRect (leaf.getX() + 18, eqTop[i] - 13, leaf.getWidth() - 36, 1);
         }
         if (s == sIn || s == sOut) paintLevelMeter (g, s);
+        if (s == sOut) paintOutReadouts (g);
         if (s == sCharacter || s == sLimiter) paintGainReduction (g, s);
     }
 
@@ -742,6 +954,29 @@ private:
         }
     }
 
+    // LUFS: short-term loudness, the last 3 s. dBTP: the highest true peak since the last click
+    // here, vermilion when it is over 0 dBTP.
+    void paintOutReadouts (Graphics& g)
+    {
+        const auto leaf = leafRect (sOut);
+        const String dash = String::fromUTF8 ("\xe2\x80\x94");
+        const String loudness = outLufs > -70.0f ? (outLufs >= 0.05f ? "+" : "") + String (outLufs, 1).replace ("-", minus) : dash;
+        const bool over = truePeakMax > 0.0f && juce::Decibels::gainToDecibels (truePeakMax) >= 0.05f;
+        const struct { const char* name; String value; Colour colour; } rows[] = {
+            { "LUFS", loudness, ink }, { "dBTP", peakText (truePeakMax), over ? vermilion : ink } };
+        const auto caption = capsFont (11.0f), value = font (Face::monoBold, 13.0f);
+        for (int i = 0; i < 2; ++i)
+        {
+            // caption and value on one baseline, where the value would sit centred in its row
+            const auto r = Rectangle<int> (leaf.getX() + 12, rowLoudness + i * readoutPitch, leaf.getWidth() - 24, 16).toFloat();
+            const int baseline = juce::roundToInt (r.getCentreY() + (value.getAscent() - value.getDescent()) * 0.5f);
+            g.setColour (quiet (hueOut)); g.setFont (caption);
+            g.drawSingleLineText (rows[i].name, juce::roundToInt (r.getX()), baseline);
+            g.setColour (rows[i].colour); g.setFont (value);
+            g.drawSingleLineText (rows[i].value, juce::roundToInt (r.getRight()), baseline, Justification::right);
+        }
+    }
+
     void paintGainReduction (Graphics& g, int s)
     {
         const auto hue = stageHue[s];
@@ -789,9 +1024,16 @@ private:
     std::vector<std::unique_ptr<ModeButton>> oversampling;
     std::unique_ptr<juce::ParameterAttachment> oversamplingAttachment;
     LinkButton sourceLink { "SOURCE CODE", ui::sourceUrl };
+    std::vector<std::unique_ptr<ModeButton>> compare;
+    HeaderKey copyKey { "Copy" };
+    juce::uint32 copiedUntil = 0;
+    MatchKey matchKey;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> matchAttachment;
+    TipZone readouts;
+    juce::TooltipWindow tooltips { this, 700 };   // a child, so it scales with the window and wears its look
 
     Peak inPeak[2], outPeak[2], inNumber, outNumber;
-    float grHeld[4] {};
+    float grHeld[4] {}, truePeakMax = 0.0f, outLufs = -HUGE_VALF;
     bool overLatched = false;
     int hoverStage = -1, focusStage = -1, activeStage = -1;
     int tabStep[numStages] {}, leafStep[numStages] {};
