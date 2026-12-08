@@ -25,6 +25,7 @@ public:
         slowRelease = std::exp (-1000.0 / (c.slowReleaseMs * sampleRate));
         designInterpolator (c.truePeakOversampling, c.truePeakTapsPerPhase, c.truePeakKaiserBeta);
         drive.reset (sampleRate, 0.02);
+        bypassFade.reset (sampleRate, 0.02);
         reset();
     }
 
@@ -50,11 +51,15 @@ public:
     // Jump to a drive setting without the 20 ms ramp (after prepare / a transport reset).
     void setDrive (float driveDb) { drive.setCurrentAndTargetValue (juce::Decibels::decibelsToGain ((double) driveDb)); }
 
+    // Jump to bypassed or not without the 20 ms crossfade (after prepare / a transport reset).
+    void setBypass (bool bypassed) { bypassFade.setCurrentAndTargetValue (bypassed ? 1.0 : 0.0); }
+
     float gainReductionDb() const { return (float) juce::Decibels::gainToDecibels (1.0 / prevEnv); }
 
     void process (float* left, float* right, int numSamples, float driveDb, bool bypassed)
     {
         drive.setTargetValue (juce::Decibels::decibelsToGain ((double) driveDb));
+        bypassFade.setTargetValue (bypassed ? 1.0 : 0.0);
         const int lat = getLatency();
         for (int i = 0; i < numSamples; ++i)
         {
@@ -77,16 +82,12 @@ public:
             const int64_t m = nIn - lat;
             const double e = envelope (m);
             const auto slot = (size_t) (m & ringMask);
-            if (bypassed)
-            {
-                left[i] = (float) dry[0][slot];
-                right[i] = (float) dry[1][slot];
-            }
-            else
-            {
-                left[i] = (float) (audio[0][slot] / e * trim);
-                right[i] = (float) (audio[1][slot] / e * trim);
-            }
+            // bypassed: the input delayed by the latency. Both run all the time and switching
+            // crossfades between them over 20 ms, so it doesn't click.
+            const double b = bypassFade.getNextValue();
+            const double wl = audio[0][slot] / e * trim, wr = audio[1][slot] / e * trim;
+            left[i] = (float) (b == 0.0 ? wl : b == 1.0 ? dry[0][slot] : wl + b * (dry[0][slot] - wl));
+            right[i] = (float) (b == 0.0 ? wr : b == 1.0 ? dry[1][slot] : wr + b * (dry[1][slot] - wr));
             ++nIn;
         }
     }
@@ -94,7 +95,7 @@ public:
 private:
     enum class Mode { idle, toPeak, toNewest };
 
-    static constexpr int ringSize = 128, ringMask = ringSize - 1; // > latency + 2 at 96 kHz
+    static constexpr int ringSize = 512, ringMask = ringSize - 1; // > latency + 2 up to 768 kHz
     static constexpr int histSize = 64, histMask = histSize - 1;
 
     double needAt (int64_t idx) const { return idx < 0 ? 1.0 : need[(size_t) (idx & ringMask)]; }
@@ -194,10 +195,11 @@ private:
     std::array<std::array<double, histSize>, 2> history {};
     std::array<std::array<double, ringSize>, 2> audio {}, dry {};
     std::array<double, ringSize> need {};
-    static constexpr int peakSize = 64, peakMask = peakSize - 1;
+    static constexpr int peakSize = 256, peakMask = peakSize - 1; // > attack / 2 up to 768 kHz
     std::array<int64_t, peakSize> peaks {};
     int64_t nIn = 0, qHead = 0, qTail = 0;
     Mode mode = Mode::idle;
+    juce::SmoothedValue<double, juce::ValueSmoothingTypes::Linear> bypassFade { 0.0 };
     double p0 = 1.0, pSlope = 0.0, slow = 1.0, prevEnv = 1.0;
     int64_t pStart = 0, pTarget = -1;
     juce::SmoothedValue<double, juce::ValueSmoothingTypes::Multiplicative> drive { 1.0 };

@@ -33,7 +33,7 @@ Public material never names the reference plugin (decided 2026-12-07). The posit
 
 ## Operating Context
 
-- Runs inside a DAW host or as the Standalone app, on macOS (VST3, AU) and Windows (VST3); both are target platforms (decided 2026-12-07). Only the macOS build exists so far (installed to `~/Library/Audio/Plug-Ins`); the Windows build is not set up yet. The window has to look the same on both, so fonts are embedded rather than taken from the system.
+- Runs inside a DAW host or as the Standalone app, on macOS (VST3, AU) and Windows (VST3); both are target platforms (decided 2026-12-07). Only the macOS build has run so far; it passes auval and pluginval at strictness 10. `.github/workflows/build.yml` builds and validates macOS and Windows on GitHub Actions, but has not run yet, because the repository is not on GitHub yet. The window has to look the same on both, so fonts are embedded rather than taken from the system.
 - Sits on the mix bus. The host shows and automates the parameters with its own generic display: Character appears there as 0–1, while the plugin window shows it as amount 0–200 % (amount = 200 × parameter).
 - Reports its stages' latency to the host.
 - The development loop runs through Ableton Live at 48 kHz: render the test reel through the reference, analyse, fit one stage, rebuild, match the plugin against every render, then null-test on real music. `measure/RENDERING.md` documents it (local only, like all of `measure/`).
@@ -52,8 +52,11 @@ Public material never names the reference plugin (decided 2026-12-07). The posit
 | Character Bypass | on/off | off |
 | Limiter Input Gain | 0–12 dB, exponential taper `12·(e^(0.629x)−1)/(e^0.629−1)` | 5 dB |
 | Limiter Bypass | on/off | off |
+| Limiter Mode | Fitted / Clean | Fitted |
 
 Host-facing values are formatted to three decimals with no unit label, which the measurement harness depends on. The plugin window may show units itself.
+
+**Limiter Mode** (added 2026-12-08) is Good Knob's own, not the reference's: Fitted is the measured limiter, Clean an own design for mastering (steady gain on bass, no tail after a single hit, true peaks ≤ −0.1 dBTP on a BS.1770-4 meter). The plugin window doesn't show it yet; hosts do.
 
 **Metering data available:** the Character stage exposes gain reduction for the low, mid and high bands (`Character::gainReductionDb()`), and the limiter exposes its gain reduction (`TruePeakLimiter::gainReductionDb()`). Neither reaches an editor yet; doing so needs a thread-safe handoff from the audio thread.
 
@@ -63,7 +66,7 @@ Host-facing values are formatted to three decimals with no unit label, which the
 
 **Terminology:** Character, amount, Limiter Input Gain (the limiter's drive), bypass (per stage), null / null depth, render, reel.
 
-**Open model facts:** Character amounts between 0, 100 and 200 % are interpolated until the Character reel is rendered and fitted. The high band's release is not fitted yet. Input above 0 dBFS into Character holds only to −38 dB. Constants given in samples were measured at 48 kHz only.
+**Open model facts:** The Character amount is measured at nine settings (0, 25 … 200 %) and joined by a smooth curve. The high band's release is a compromise between the main reel and the Character reel. Above 0 dBFS into the chain the saturator folds over; tones there null only −24 to −38 dB at +12 dBFS, although their harmonics match within about 1 dB. In Fitted mode the limiter's true peaks overshoot its −0.1 dBFS ceiling (up to +0.7 dBTP on the measurement signals, +2 dBTP on loud white noise), as the reference's do (+0.71 dBTP in its render 16); the Clean mode doesn't. Latency is 214 samples at 48 kHz in both modes (the Fitted mode alone would need the reference's 179). Constants given in samples were measured at 48 kHz only.
 
 **Licensing:** JUCE is used under AGPLv3, so the release is AGPLv3 (`LICENSE`), and the plugin's source must be available to users. The local measurement harness is not part of the plugin and is not published.
 
@@ -78,7 +81,7 @@ Host-facing values are formatted to three decimals with no unit label, which the
 
 ## Evidence on Hand
 
-- **Null-test results per stage** (README; `measure/results/match/*.json`, `measure/results/fit/*.json`): bypass path −127 dB (render 02); EQ −124 to −128 dB (renders 03, 06–11); limiter −107 dB (renders 05, 14) and, at +12 dB drive, −107 dB on level steps, −98 dB on tones, −51 dB on noise (render 15); Character −51 / −48 / −61 / −51 dB overall (renders 04 / 13 / 12 / 01), −57 to −68 dB per test on tones, level steps and stereo noise.
+- **Null-test results per stage** (README; `measure/results/match/*.json`, `measure/results/fit/*.json`): bypass path −127 dB (render 02); EQ −124 to −128 dB (renders 03, 06–11); limiter −107 dB (renders 05, 14) and, at +12 dB drive, −107 dB on level steps, −98 dB on tones, −51 dB on noise (render 15); Character −51 / −48 / −61 / −51 dB overall (renders 04 / 13 / 12 / 01), −57 to −68 dB per test on tones, level steps and stereo noise; on the Character reel at nine amounts from 0 to 200 %, −56 to −61 dB overall.
 - **Measurement plots** of the plugin (`measure/results/clone/*.png`): frequency response, dynamics, multiband, stereo and static curves. They are regenerable and gitignored (local only).
 - **Renders of the reference** (`measure/renders/*.wav`): local and gitignored. They are audio produced by a commercial plugin; publishing them is not approved.
 - **Absent, never to be fabricated:** a designed UI, a logo or wordmark, audio demos or before/after examples, users, testimonials, reviews, download counts, a Windows build, and any listening or blind-test results.

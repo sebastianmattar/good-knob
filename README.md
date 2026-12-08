@@ -17,15 +17,141 @@ or copied; the name, UI and code are our own.
 | EQ Low (shelf, 180 Hz), Mid (peak, 637 Hz), High (shelf, 10 kHz) | ±6 dB each | 0 dB |
 | Character | 0–200 % | 100 % |
 | Limiter Input Gain | 0–12 dB | 5 dB |
+| Limiter Mode | Fitted, Clean | Fitted |
 
 EQ, Character and Limiter each have their own bypass. In your DAW's automation lanes,
 Character shows as 0–1 (0.5 = 100 %).
+
+## Using Good Knob
+
+Put Good Knob last on your mix bus or master. It is stereo only.
+
+**Level decides how hard it works.** Input Gain sets how hard the signal hits Character and
+the limiter; Output Gain only changes the level that comes out. Quiet material passes almost
+untouched. The mid band starts compressing first, from about −40 dBFS, the low band from about
+−27 dBFS and the high band from about −13 dBFS (levels within each band).
+
+**EQ** comes first: a low shelf at 180 Hz, a wide bell at 637 Hz and a high shelf at 10 kHz,
+±6 dB each. Because it sits before Character, a boost also drives that band of Character harder.
+
+**Character** sets how much compression, saturation and width you get:
+
+- At 0 % there is no compression and no saturation, and the response is flat within 0.1 dB
+  from 20 Hz to 20 kHz.
+- Up to 100 % (the default), compression and saturation fade in together.
+- From 100 % to 200 %, the saturation stays fully on and the compression grows to its full
+  strength.
+- Character also turns quiet material up: at 100 % by +2.8 dB in the lows, +3.6 dB in the
+  mids and +1.0 dB in the highs, and at 200 % by +4.1, +6.1 and +3.0 dB. Louder tends to sound
+  better, so compare settings at matched loudness, using Output Gain.
+- The highs (above 2.5 kHz) get wider from the first percent, up to +3.8 dB on the side
+  signal at 200 %. The mids widen only above 125 %, up to +1.2 dB. The lows keep their width.
+
+**Above 0 dBFS into Character** (Input Gain up on an already loud mix), its saturator folds
+over and distorts hard: at +12 dBFS, a low tone's third harmonic gets louder than the tone
+itself. Use that on purpose, or keep the level into Character below 0 dBFS.
+
+**Limiter Input Gain** drives the limiter (0–12 dB, default 5 dB). **Limiter Mode** picks how
+it limits:
+
+- **Fitted** (the default) is the limiter of the processor Good Knob is fitted to: loud and
+  punchy, with sample peaks at −0.1 dBFS. It is not clean on bass. From 3 dB of gain reduction
+  on, a 40–100 Hz tone picks up about 3 % distortion (−30 dB), and loud bass modulates the rest
+  of the mix (sidebands at −30 dB). One loud hit leaves the mix about 1 dB down for half a
+  second. True peaks between samples pass the ceiling, by up to +2 dBTP on loud noise.
+- **Clean** is our own design, for the end of a mastering chain. Steady bass keeps a steady
+  gain, so 25–100 Hz tones at 6 dB of gain reduction come out with no measurable distortion
+  (below −140 dB). After one loud hit the rest of the mix is back within 0.05 dB by 100 ms.
+  True peaks stay at or below −0.1 dBTP on a BS.1770-4 meter, so for a −1 dBTP delivery lower
+  Output Gain, which comes after the limiter, by 0.9 dB.
+
+Switching modes crossfades, and both modes have the same latency.
+
+**Bypassing** a stage, or bypassing the whole plugin from your DAW, crossfades over 20 ms, so it
+doesn't click, and the DAW bypass keeps the plugin's delay, so nothing shifts in time. Bypassed
+stages keep running in the background, so CPU use doesn't drop.
+
+**Latency** is about 4.5 ms (214 samples at 48 kHz), slightly less at higher sample rates; DAWs
+compensate for it automatically. The whole chain uses about 3 % of one CPU core at 48 kHz on an
+Apple M1 Pro.
+
+**Sample rates** from 44.1 to 384 kHz all work. The sound was measured and fitted at 48 kHz;
+at other rates Good Knob runs the same design, but it hasn't been compared there with the
+processor it's fitted to.
+
+## How it works
+
+```
+Input Gain → EQ → Character → Limiter → Output Gain
+```
+
+**EQ.** Three second-order filters in double precision: low shelf 180 Hz, bell 637 Hz (Q 0.5),
+high shelf 10 kHz.
+
+**Character**, per sample:
+
+1. Left and right become mid and side, and each is split into three bands at 163 Hz and
+   2.52 kHz. The split is subtractive (Linkwitz–Riley filters), so the bands add back up to the
+   input.
+2. Each band has a level detector that listens to the band's mid signal only. The lows use a
+   peak detector (0.6 ms attack, 3 s release), the mids an RMS-like one (300 ms attack, 90 ms
+   release) and the highs a peak detector (0.8 ms attack, 118 ms release).
+3. The level gives a gain reduction. In the lows and mids it grows with the square of how far
+   the level is above the threshold, which makes a very soft knee; the highs compress at about
+   3.2:1 above −13 dB. The Character amount sets how much of that gain reduction applies, and
+   the makeup gain.
+4. The band's mid and side get that gain. The band's left and right then pass through a sine
+   saturator, y = sin(kx)/k, gentle at normal levels; beyond its peak, the curve folds back down.
+   Below 100 %, the saturated signal is partly mixed with the clean one.
+5. Then the band's side signal is widened, and the three bands are added together.
+
+How much each band's makeup, compression, saturation and width change with the amount was
+measured at nine settings from 0 to 200 %, and Good Knob joins them with a smooth curve.
+
+**Limiter, Fitted mode.** A stereo-linked look-ahead limiter. It estimates each sample's true
+peak at 16× oversampling and lowers the gain in a straight line over 21 samples (0.44 ms) to
+reach each peak in time. A slower stage (25 ms attack, 378 ms release) holds the gain down
+through sustained loud passages. The output is trimmed to −0.1 dBFS.
+
+**Limiter, Clean mode.** Also stereo-linked, with all gain maths in dB:
+
+1. For each sample it works out how far the true peak is over −0.1 dBTP. It uses the larger of
+   two estimates: an accurate 8× one, and the BS.1770-4 meter's own 4× one, so a standard
+   meter reads at or below the ceiling.
+2. It holds the largest of those over the last 21 ms (1 ms of look-ahead plus 20 ms of hold).
+   That covers half a cycle of a 25 Hz note, so the gain stays put through a bass note instead
+   of dipping on each peak of the wave.
+3. After the hold the gain recovers with a 15 ms release. A slower stage (100 ms attack, 250 ms
+   release) only takes on limiting that has lasted 50 ms, so dense passages get a steady floor
+   while a single hit leaves no tail.
+4. Two moving averages that together span the 1 ms look-ahead turn each change into an
+   S-shaped ramp that reaches the needed gain exactly when the peak comes out.
+
+**Latency.** Character's band split accounts for 150 samples at 48 kHz, and the limiter for 64:
+the Clean mode's 1 ms of look-ahead plus 16 for its true-peak estimate. The Fitted mode needs
+only 29 (179 in all, as the processor Good Knob is fitted to reports), but it is delayed to
+match the Clean mode, so switching modes never shifts the timing.
 
 ## Status
 
 Version 0.1.0, in development. There are no release builds yet, so build from source.
 The plugin window is still JUCE's generic slider editor; a designed window is in progress.
-So far only macOS builds have been tested. Windows (VST3) is planned.
+The macOS builds pass Apple's AU validation (auval) and pluginval at strictness 10. The
+build workflow (`.github/workflows/build.yml`) also builds and validates Windows (VST3,
+Standalone), but no Windows build has been tried in a DAW yet.
+
+## Installing
+
+Each release will have a zip for macOS (VST3, AU and Standalone, for Apple Silicon and
+Intel) and one for Windows (VST3 and Standalone). The builds are not code-signed yet.
+
+- **macOS:** copy `Good Knob.vst3` into `~/Library/Audio/Plug-Ins/VST3` and
+  `Good Knob.component` into `~/Library/Audio/Plug-Ins/Components`. Because the builds are
+  unsigned, macOS blocks them at first; clear the download flag with
+  `xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"Good Knob.vst3"` (and the
+  same for the `.component` and the app), then restart your DAW.
+- **Windows:** copy the `Good Knob.vst3` folder into `C:\Program Files\Common Files\VST3`.
+  Windows may warn before running the unsigned Standalone app.
 
 ## Building
 

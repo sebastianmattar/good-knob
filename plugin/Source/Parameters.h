@@ -17,6 +17,8 @@ inline constexpr auto character = "character";
 inline constexpr auto characterBypass = "character_bypass";
 inline constexpr auto limiterDrive = "limiter_input_gain";
 inline constexpr auto limiterBypass = "limiter_bypass";
+// Ours, not the reference's: the limiter as fitted, or the Clean mode (CleanLimiter.h)
+inline constexpr auto limiterMode = "limiter_mode";
 
 juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 } // namespace params

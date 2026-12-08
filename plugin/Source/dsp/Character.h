@@ -2,6 +2,7 @@
 
 #include <juce_dsp/juce_dsp.h>
 
+#include "BypassFade.h"
 #include "ModelConfig.h"
 
 // The Character section, as identified from renders of the reference (measure/fit.py
@@ -20,7 +21,8 @@
 class Character
 {
 public:
-    void prepare (double sampleRate, int /*maxBlockSize*/)
+    // maxBlockSize: the most samples process() is given at once
+    void prepare (double sampleRate, int maxBlockSize)
     {
         const auto& c = model::character;
         sr = sampleRate;
@@ -44,13 +46,28 @@ public:
         }
         satK = c.saturatorK;
 
-        bypassDelay.prepare ({ sampleRate, 512, 2 });
+        bypassDelay.prepare ({ sampleRate, (juce::uint32) maxBlockSize, 2 });
         bypassDelay.setMaximumDelayInSamples (std::max (latency, 1));
         bypassDelay.setDelay ((float) latency);
         const double frac = c.bypassFractionalDelay;
         thiranA = (1.0 - frac) / (1.0 + frac);
+
+        // the amount curve, tabulated finely enough for linear lookups while the knob moves
+        if (amountTable.empty())
+            for (int i = 0; i <= amountTableSteps; ++i)
+                amountTable.push_back (model::characterAmount ((double) i / amountTableSteps));
+        amountSmoothed.reset (sampleRate, 0.02);
+        dry[0].assign ((size_t) maxBlockSize, 0.0f);
+        dry[1].assign ((size_t) maxBlockSize, 0.0f);
+        bypassFade.prepare (sampleRate, false);
         reset();
     }
+
+    // Jump to bypassed or not without the crossfade (after prepare / a transport reset).
+    void setBypass (bool bypassed) { bypassFade.jumpTo (bypassed); }
+
+    // Jump to an amount without the 20 ms ramp (after prepare / a transport reset).
+    void setAmount (float amount) { amountSmoothed.setCurrentAndTargetValue (std::clamp ((double) amount, 0.0, 1.0)); }
 
     void reset()
     {
@@ -67,19 +84,26 @@ public:
     std::array<float, 3> gainReductionDb() const { return grDb; }
 
     // amount: the Character parameter, 0..1 (0..200 %).
-    void process (juce::AudioBuffer<float>& buffer, float amount, bool bypassed)
+    // n <= the maxBlockSize given to prepare
+    void process (float* left, float* right, int n, float amount, bool bypassed)
     {
-        auto* left = buffer.getWritePointer (0);
-        auto* right = buffer.getWritePointer (1);
-        const int n = buffer.getNumSamples();
-        if (bypassed)
-        {
-            delayOnly (buffer);
-            return;
-        }
-        const auto amt = model::characterAmount (amount);
+        jassert (n <= (int) dry[0].size());
+        // bypassed: the reference's own bypass path (its latency, nothing else). Both paths
+        // run all the time, and switching crossfades between them (BypassFade).
+        std::copy (left, left + n, dry[0].data());
+        std::copy (right, right + n, dry[1].data());
+        delayOnly (dry[0].data(), dry[1].data(), n);
+        bypassFade.setTarget (bypassed);
+
+        // the amount glides to a new value over 20 ms: a jump of the knob or its automation
+        // would otherwise step each band's gain (up to 6 dB) and click
+        amountSmoothed.setTargetValue (std::clamp ((double) amount, 0.0, 1.0));
+        const bool gliding = amountSmoothed.isSmoothing();
+        auto amt = amountAt (amountSmoothed.getCurrentValue());
         for (int i = 0; i < n; ++i)
         {
+            if (gliding)
+                amt = amountAt (amountSmoothed.getNextValue());
             const double in[2] = { 0.5 * ((double) left[i] + right[i]), 0.5 * ((double) left[i] - right[i]) };
             std::array<std::array<double, 3>, 2> band {}; // [mid/side][low, mid, high]
             for (size_t k = 0; k < 2; ++k)
@@ -110,10 +134,11 @@ public:
             left[i] = (float) outL;
             right[i] = (float) outR;
         }
+        bypassFade.apply (left, right, dry[0].data(), dry[1].data(), n);
     }
 
 private:
-    static constexpr int histSize = 1024, histMask = histSize - 1; // > 150 * 96/48 + taps
+    static constexpr int histSize = 4096, histMask = histSize - 1; // > 150 * 768/48 + taps: up to 768 kHz
 
     struct Biquad
     {
@@ -223,6 +248,25 @@ private:
         return { lo, highPath - lowSub, direct - highPath };
     }
 
+    // the tabulated amount curve at x (0..1), linearly between table steps
+    model::CharacterAmount amountAt (double x) const
+    {
+        const double p = std::clamp (x, 0.0, 1.0) * amountTableSteps;
+        const int i = std::min ((int) p, amountTableSteps - 1);
+        const double t = p - i;
+        const auto& a = amountTable[(size_t) i];
+        const auto& b = amountTable[(size_t) i + 1];
+        model::CharacterAmount r;
+        for (size_t k = 0; k < 3; ++k)
+        {
+            r.makeup[k] = a.makeup[k] + t * (b.makeup[k] - a.makeup[k]);
+            r.blend[k] = a.blend[k] + t * (b.blend[k] - a.blend[k]);
+            r.sideWidth[k] = a.sideWidth[k] + t * (b.sideWidth[k] - a.sideWidth[k]);
+            r.saturation[k] = a.saturation[k] + t * (b.saturation[k] - a.saturation[k]);
+        }
+        return r;
+    }
+
     double onePole (double ms) const { return ms <= 0.0 ? 1.0 : 1.0 - std::exp (-1000.0 / (ms * sr)); }
 
     // full-strength gain reduction (dB) at detector level L (dB)
@@ -245,16 +289,17 @@ private:
     double saturate (double x, double mix) const { return x + mix * (std::sin (satK * x) / satK - x); }
 
     // integer delay, then a first-order Thiran all-pass: y = a x + x[-1] - a y[-1]
-    void delayOnly (juce::AudioBuffer<float>& buffer)
+    void delayOnly (float* left, float* right, int n)
     {
-        juce::dsp::AudioBlock<float> block (buffer);
+        float* channels[] = { left, right };
+        juce::dsp::AudioBlock<float> block (channels, 2, (size_t) n);
         juce::dsp::ProcessContextReplacing<float> ctx (block);
         bypassDelay.process (ctx);
         for (int ch = 0; ch < 2; ++ch)
         {
-            auto* d = buffer.getWritePointer (ch);
+            auto* d = channels[ch];
             auto& st = thiranState[(size_t) ch];
-            for (int i = 0; i < buffer.getNumSamples(); ++i)
+            for (int i = 0; i < n; ++i)
             {
                 const double x = d[i];
                 const double y = thiranA * x + st;
@@ -273,6 +318,10 @@ private:
     std::array<double, 3> attack {}, release {};
     double satK = 1.6;
 
+    static constexpr int amountTableSteps = 512;
+    std::vector<model::CharacterAmount> amountTable;
+    juce::SmoothedValue<double, juce::ValueSmoothingTypes::Linear> amountSmoothed { 0.5 };
+
     std::array<Channel, 2> chans; // mid, side
     std::array<double, 3> env {};
     std::array<float, 3> grDb {};
@@ -281,4 +330,7 @@ private:
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::None> bypassDelay;
     double thiranA = 1.0;
     std::array<double, 2> thiranState {};
+
+    std::array<std::vector<float>, 2> dry; // the bypass path's output
+    BypassFade bypassFade;
 };

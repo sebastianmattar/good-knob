@@ -22,7 +22,8 @@ struct EqConfig
 // at 0/100/200 % (-61 dB rms against all three); dynamics and saturation fitted to the steady
 // tones, 1 kHz level steps, stereo noise and pump tones of renders 04 (100 %) and 13 (200 %)
 // together: -57 to -68 dB per test at both amounts (measure/results/fit/character.json).
-// Above 0 dBFS into Character (render 16, Input +12) it holds only to about -37 dB.
+// Above 0 dBFS into the chain the sine folds over; there (render 16, Input +12) tones null only
+// -24 to -38 dB at +12 dBFS, yet their harmonics match within about 1 dB.
 //
 // Per band, a detector on the band's mid signal gives a level L (dB; for the mean-square
 // detector the level of a sine with that mean square). The full-strength curve gives a gain
@@ -165,7 +166,25 @@ struct LimiterConfig
     double truePeakKaiserBeta = 8.0;
 };
 
+// The Clean limiter mode (CleanLimiter.h): our own design for mastering, not a fit. Chosen
+// with the Python prototype and benchmark (steady bass THD, bass-on-mids sidebands, recovery
+// after one hit, transient splatter, BS.1770-4 true peak).
+struct CleanLimiterConfig
+{
+    double ceilingDb = -0.1;      // true peak, dBTP
+    double lookaheadMs = 1.0;     // length of the S-shaped attack ramp
+    double holdMs = 20.0;         // half a 25 Hz cycle: steady bass keeps a steady gain
+    double sustainMs = 50.0;      // limiting must last this long to charge the slow stage
+    double fastReleaseMs = 15.0;
+    double slowAttackMs = 100.0;
+    double slowReleaseMs = 250.0;
+    int truePeakOversampling = 8;
+    int truePeakTapsPerPhase = 32;
+    double truePeakKaiserBeta = 8.0;
+};
+
 inline constexpr EqConfig eq {};
 inline constexpr CharacterConfig character {};
 inline constexpr LimiterConfig limiter {};
+inline constexpr CleanLimiterConfig cleanLimiter {};
 } // namespace model

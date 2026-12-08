@@ -3,12 +3,16 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include "Parameters.h"
+#include "dsp/BypassFade.h"
 #include "dsp/Character.h"
+#include "dsp/CleanLimiter.h"
 #include "dsp/Limiter.h"
 #include "dsp/ThreeBandEq.h"
 
-// Signal flow (EQ / bypass path / limiter fitted; Character and the stage order with
-// Character active still to be confirmed): input gain -> EQ -> Character -> Limiter -> output gain
+// Signal flow: input gain -> EQ -> Character -> Limiter -> output gain. Every stage's bypass,
+// and the host's, crossfades over 20 ms to that stage's input delayed by its latency. The
+// limiter has two modes, the fitted one and Clean; both always run, aligned to the longer
+// latency, so switching between them crossfades too and the latency never changes.
 class GoodKnobProcessor final : public juce::AudioProcessor
 {
 public:
@@ -19,6 +23,11 @@ public:
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using AudioProcessor::processBlock;
+    // the host's bypass: the input delayed by the latency, crossfaded like the stage bypasses
+    void processBlockBypassed (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    using AudioProcessor::processBlockBypassed;
+    // a host's transport reset: the DSP state is cleared at the start of the next block
+    void reset() override { resetPending.store (true); }
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
@@ -27,7 +36,11 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 0.0; }
+    // after the input stops, the latency plays out and the crossover filters ring briefly
+    double getTailLengthSeconds() const override
+    {
+        return (getSampleRate() > 0.0 ? getLatencySamples() / getSampleRate() : 0.0) + 0.05;
+    }
 
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
@@ -63,11 +76,30 @@ private:
     std::atomic<float>* characterBypass = param (params::characterBypass);
     std::atomic<float>* limiterDrive = param (params::limiterDrive);
     std::atomic<float>* limiterBypass = param (params::limiterBypass);
+    std::atomic<float>* limiterMode = param (params::limiterMode);
+
+    void process (juce::AudioBuffer<float>& buffer, bool hostBypassed);
+    void processChunk (float* left, float* right, int n);
+    void applyGain (juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative>& smoothed, float db, float* left, float* right, int n);
+
+    // Blocks are processed in chunks of at most this many samples (the stages' scratch size).
+    static constexpr int chunkSize = 1024;
+    juce::AudioBuffer<float> scratch { 6, chunkSize }; // EQ dry L/R, host-bypass dry L/R, Clean limiter L/R
 
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative> inGain { 1.0f }, outGain { 1.0f };
+    BypassFade eqFade, hostFade;
+    juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::None> hostDelay;
+    std::atomic<bool> resetPending { false };
+    bool firstBlock = true;
     ThreeBandEq eq;
     Character characterStage;
     TruePeakLimiter limiter;
+    CleanLimiter cleanLimiter;
+    BypassFade modeFade; // "bypassed" = Clean
+    using PadDelay = juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::None>;
+    PadDelay fittedPad, cleanPad; // each limiter's output delayed to the longer of the two latencies
+    int limiterLatency() const { return std::max (limiter.getLatency(), cleanLimiter.getLatency()); }
+    bool cleanMode() const { return limiterMode->load() >= 0.5f; }
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GoodKnobProcessor)
 };
