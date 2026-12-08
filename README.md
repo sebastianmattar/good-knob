@@ -9,6 +9,8 @@ Its behaviour is fitted to a commercial mix-bus processor by black-box measureme
 test signals in, outputs measured, our own DSP fitted to the results. Nothing is decompiled
 or copied; the name, UI and code are our own.
 
+![Good Knob's window: the chain In, EQ, Character, Limiter and Out as five coloured boards, each with its knobs, meters and bypass key](docs/window.png)
+
 ## Controls
 
 | Control | Range | Default |
@@ -133,12 +135,36 @@ the Clean mode's 1 ms of look-ahead plus 16 for its true-peak estimate. The Fitt
 only 29 (179 in all, as the processor Good Knob is fitted to reports), but it is delayed to
 match the Clean mode, so switching modes never shifts the timing.
 
+## How closely it matches
+
+Each figure is how deeply Good Knob nulls against renders of the processor it's fitted to:
+the level of the difference between the two outputs, relative to the output. Lower is closer;
+at −60 dB the difference is a thousandth of the signal. All renders are at 48 kHz.
+
+| Stage | Null depth | Notes |
+|---|---|---|
+| Bypass path | −127 dB | Latency and fractional delay. |
+| EQ | −124 to −128 dB | Each band, across ±6 dB. |
+| Limiter, Fitted mode | −107 dB | Default drive. At +12 dB: −98 dB on tones, −51 dB on noise. |
+| Character | −48 to −61 dB | Four test renders. Each amount from 0 to 200 %: −56 to −61 dB. |
+
+The Clean limiter mode is our own design, so it has no null depth.
+
+Still open:
+
+- Character above 20 kHz: −50.5 dB on sweeps and impulses.
+- Character driven by a loud 250 Hz tone: −40 dB.
+- The attack of a 5 kHz level step: 0.2 to 0.4 dB off for 2 ms.
+- The high band's release, fitted as a compromise between two tests.
+- Input above 0 dBFS into Character: −24 to −38 dB at +12 dBFS, though the harmonics match
+  within about 1 dB.
+- Not measured yet: 44.1 and 96 kHz, and real music.
+
 ## Status
 
 Version 0.1.0, in development. There are no release builds yet, so build from source.
-The plugin window shows the whole chain at once: a board per stage with its controls, level and
-gain-reduction meters, and the Limiter Mode switch, plus a Measured panel that lists how
-closely each stage nulls. It scales from 75 to 200 %.
+The plugin window (above) shows the whole chain at once: a board per stage with its controls,
+level and gain-reduction meters, and the Limiter Mode switch. It scales from 75 to 200 %.
 The macOS builds pass Apple's AU validation (auval) and pluginval at strictness 10. The
 build workflow (`.github/workflows/build.yml`) also builds and validates Windows (VST3,
 Standalone), but no Windows build has been tried in a DAW yet.

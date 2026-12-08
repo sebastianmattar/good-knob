@@ -56,7 +56,7 @@ Public material never names the reference plugin (decided 2026-12-07). The posit
 
 Host-facing values are formatted to three decimals with no unit label, which the measurement harness depends on. The plugin window may show units itself.
 
-**Limiter Mode** (added 2026-12-08) is Good Knob's own, not the reference's: Fitted is the measured limiter, Clean an own design for mastering (steady gain on bass, no tail after a single hit, true peaks ≤ −0.1 dBTP on a BS.1770-4 meter). The window shows it as two mode segments, FITTED | CLEAN, on the Limiter board (DESIGN.md, Mode Segments), and the Measured panel's Limiter row says its null depth is for the Fitted mode.
+**Limiter Mode** (added 2026-12-08) is Good Knob's own, not the reference's: Fitted is the measured limiter, Clean an own design for mastering (steady gain on bass, no tail after a single hit, true peaks ≤ −0.1 dBTP on a BS.1770-4 meter). The window shows it as two mode segments, FITTED | CLEAN, on the Limiter board (DESIGN.md, Mode Segments).
 
 **Metering data available:** the Character stage exposes gain reduction for the low, mid and high bands (`Character::gainReductionDb()`), and the limiter exposes its gain reduction (`TruePeakLimiter::gainReductionDb()`, or `CleanLimiter`'s in Clean mode). Both reach the plugin window through lock-free atomics the editor reads at 30 Hz, together with left and right sample peaks before and after the chain.
 
@@ -70,7 +70,7 @@ Host-facing values are formatted to three decimals with no unit label, which the
 
 **Licensing:** JUCE is used under AGPLv3, so the release is AGPLv3 (`LICENSE`), and the plugin's source must be available to users. The local measurement harness is not part of the plugin and is not published.
 
-**Repository:** https://github.com/sebastianmattar/good-knob, public since 2026-12-08. The window's Measured panel links to it.
+**Repository:** https://github.com/sebastianmattar/good-knob, public since 2026-12-08. The window's header links to it, next to the AGPL-3.0 notice. The per-stage null depths are in the README (the window's Measured panel was removed on 2026-12-08).
 
 **Undecided product facts:** code signing and notarization for release.
 

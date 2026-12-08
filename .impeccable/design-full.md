@@ -156,15 +156,6 @@ components:
   mode-segment-selected:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.milk}"
-  ink-button:
-    backgroundColor: "transparent"
-    textColor: "{colors.ink}"
-    typography: "{typography.key}"
-    rounded: "{rounded.none}"
-    height: "32px"
-  ink-button-pressed:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.milk}"
   knob-cap:
     backgroundColor: "{colors.cap-white}"
     textColor: "{colors.ink}"
@@ -174,13 +165,11 @@ components:
     textColor: "{colors.milk}"
     typography: "{typography.label}"
     height: "26px"
-  open-tag:
+  source-link:
     backgroundColor: "transparent"
     textColor: "{colors.ink}"
     typography: "{typography.label-sm}"
     rounded: "{rounded.none}"
-    width: "40px"
-    height: "16px"
 ---
 
 # Design System: Good Knob
@@ -191,16 +180,16 @@ components:
 
 Good Knob looks like the tabbed section dividers of a boxed-software manual laid flat on a desk. A milk ground carries a row of index tabs, each tab leading into its own full-strength coloured section board, and on each board sits a sheet of milk acetate (the leaf) punched with two binder holes. Every control and every measured value is printed in ink on that acetate. The signal chain reads left to right as the rail itself: In, EQ, Character, Limiter, Out, joined by ink arrows between the tabs.
 
-The system is dense but not crowded: one window, every stage visible at once, the controls leading and the meters confirming beneath them. Colour is structural, never decorative: a hue tells you which stage you are in and nothing else. Type is split three ways by what it says: a condensed grotesk names things, a mono reports what the plugin sets or measures, and a book serif speaks only in the Measured panel, where the plugin explains itself in sentences.
+The system is dense but not crowded: one window, every stage visible at once, the controls leading and the meters confirming beneath them. Colour is structural, never decorative: a hue tells you which stage you are in and nothing else. Type is split three ways by what it says: a condensed grotesk names things, a mono reports what the plugin sets or measures, and a book serif speaks only where the product explains itself in sentences, which is the web page; the window has no prose.
 
 The world rejects the grey graphite hardware panel with a single orange accent. It also owes nothing to the commercial processor the sound is fitted to: any resemblance to that product's window is a defect.
 
 **Key Characteristics:**
-- Milk ground, five full-strength stage boards plus a violet Measured board, ink everything else.
+- Milk ground, five full-strength stage boards, ink everything else.
 - Acetate leaves with two punched holes and one short hard shadow.
 - Stepped index tabs with one sloped shoulder; the active stage's tab rises.
 - Square corners everywhere except the tabs.
-- Condensed caps for names, mono for numbers, serif only for explanatory prose.
+- Condensed caps for names, mono for numbers, serif only for explanatory prose (the web page's; the window has none).
 - No easing: every state change lands in two discrete frames.
 
 ## Colors
@@ -209,7 +198,7 @@ Chalky, full-strength process hues on a warm milk paper, printed over in near-bl
 
 ### Primary
 - **Ink** (`ink`): every control, every value, every meter fill, every outline and focus ring. Knob value arcs, bypass keys, size segments, peak and gain-reduction bars are all ink. Track and trough fills are ink at low alpha (0.14 for knob tracks, 0.1 for meter troughs, 0.12 to 0.25 for rules).
-- **Milk** (`milk`): the window ground and the text colour on any ink-filled or dark-hue surface (selected size segment, bypassed key, Out and Measured tabs, the over flag).
+- **Milk** (`milk`): the window ground and the text colour on any ink-filled or dark-hue surface (selected size and mode segments, bypassed key, the Out tab, the over flag).
 
 ### Secondary: the stage hues
 Each hue belongs to exactly one board and its tab.
@@ -218,14 +207,14 @@ Each hue belongs to exactly one board and its tab.
 - **Grass** (`grass`): Character, the widest board.
 - **Teal** (`teal`): Limiter.
 - **Ultramarine** (`ultramarine`): Out. Its tab label flips to milk because ink on ultramarine is too dark.
-- **Violet** (`violet`): the Measured tab and panel only; never a stage.
+- **Violet** (`violet`): kept for the web page's measured results; never a stage. The window no longer uses it: its Measured tab and panel were removed on 2026-12-08, and their figures moved to the README.
 
 ### Tertiary
 - **Vermilion** (`vermilion`): the over state. A 5px cap across the top of the Out level bars and the filled "OVER 0 dBFS" flag in the Out board's foot. Nothing else.
 
 ### Neutral
-- **Acetate leaves** (`leaf-oxide` through `leaf-violet`): milk with 10% of the board's hue showing through. The Measured panel's leaf is lifted a further 40% toward milk so long prose sits on a calmer sheet.
-- **Ink Quiet** (`ink-quiet`): secondary text off the stage boards: the version number, the size label, the licence line and column headers in the Measured panel.
+- **Acetate leaves** (`leaf-oxide` through `leaf-violet`): milk with 10% of the board's hue showing through.
+- **Ink Quiet** (`ink-quiet`): secondary text off the stage boards: the version number, the licence notice and the size label.
 - **Stage-quiet ink** (ink mixed 32% toward the board hue, no fixed token): secondary text on a stage leaf such as band frequencies, meter captions, channel letters and scale numbers. It holds 6.6:1 or better against every leaf.
 - **Cap White** (`cap-white`): knob caps only.
 
@@ -233,30 +222,30 @@ Each hue belongs to exactly one board and its tab.
 
 **The Vermilion Means Over Rule.** Vermilion marks an over (or, on future surfaces, an error). It is never a brand accent, a hover, or a highlight.
 
-**The Never Tinted Prose Rule.** On the violet Measured panel, quiet text is Ink Quiet, never violet: tinted text there reads as a link.
+**The Never Tinted Prose Rule.** On a violet surface, quiet text is Ink Quiet, never violet: tinted text there reads as a link.
 
 ## Typography
 
 **Display / Label Font:** Barlow Semi Condensed 500 and 700 (fallback Arial Narrow, sans-serif)
 **Value Font:** Overpass Mono 500 and 700 (fallback ui-monospace)
-**Prose Font:** Literata 400 and 600 (fallback Georgia, serif), Measured panel only
+**Prose Font:** Literata 400 and 600 (fallback Georgia, serif), for the web page's prose; not embedded in the plugin
 
 All six faces are embedded (OFL), so the window renders identically on macOS and Windows; the web page should self-host the same files.
 
-**Character:** A tight, upright grotesk set in tracked caps does the naming like the printed tabs of a manual; a sturdy mono reports numbers like a readout; a warm book serif appears only where the product explains its method.
+**Character:** A tight, upright grotesk set in tracked caps does the naming like the printed tabs of a manual; a sturdy mono reports numbers like a readout; a warm book serif appears only where the product explains its method, which is the web page, not the window.
 
 ### Hierarchy
 - **Wordmark** (700, 28px, tracking 0.02em, caps): "GOOD KNOB" in the header, followed by the version in mono-small Ink Quiet.
-- **Tab** (700, 14px, tracking 0.06em, caps): stage and Measured tab labels.
+- **Tab** (700, 14px, tracking 0.06em, caps): stage tab labels.
 - **Label** (700, 12px, tracking 0.08em, caps): control captions (GAIN, AMOUNT, INPUT GAIN, LOW / MID / HIGH) and the source line.
 - **Label Small** (700, 11px, tracking 0.08em, caps): meter captions, channel and band letters, column headers, the size label.
-- **Key** (700, 13px, tracking 0.08em, caps): bypass keys and ink buttons.
+- **Key** (700, 13px, tracking 0.08em, caps): bypass keys and mode segments.
 - **Value Hero** (mono 700, 22px): the Character amount, the one oversized value.
 - **Value** (mono 700, 14 to 16px): knob values; 15px for gains, 14px for EQ, 16px for limiter drive.
 - **Readout** (mono 700, 13px): peak and gain-reduction numbers under the meters, null depths at 13.5px.
 - **Mono Small** (mono 500, 11 to 12px): version, band frequencies, size segments.
 - **Scale** (mono 500, 9.5px): meter scale numbers. Small print never renders below 8.5 screen pixels, whatever the window scale.
-- **Headline / Title / Body / Body Small** (Literata 600 27px, 600 16px, 400 14.5px, 400 13px): Measured panel heading, "Still open", explanatory paragraphs, per-row notes and the licence line.
+- **Headline / Title / Body / Body Small** (Literata 600 27px, 600 16px, 400 14.5px, 400 13px): the web page's headings and explanatory prose; not used in the window.
 
 **The Three Voices Rule.** Grotesk names, mono reports, serif explains. A number the plugin sets or measures is always mono; serif never appears on a stage board.
 
@@ -266,9 +255,9 @@ All six faces are embedded (OFL), so the window renders identically on macOS and
 
 A fixed 960 x 600 canvas at 8:5, scaled as a whole between 75% and 200% (segment presets 75 / 100 / 150 / 200, plus a free corner resize locked to the aspect ratio). Nothing reflows; the window is one composition.
 
-- **Header** (0 to 60px): wordmark at the 24px gutter, size segments and the Measured tab at the right.
+- **Header** (0 to 60px): wordmark at the 24px gutter, then the version and the licence notice (AGPL-3.0), both mono in Ink Quiet, and the SOURCE CODE link, 14px apart on the wordmark's baseline. The size segments end flush with the Out board's right edge.
 - **Tab rail** (above the boards, from y 60): five stage tabs, stepped up toward Character (28 / 32 / 38 / 32 / 28px tall). Ink arrows (1.5px, 7px heads) run from each tab's shoulder to the next board, 12px above the board tops.
-- **Boards** (y 98 to 576): widths 118 / 196 / 260 / 196 / 118 with 6px gaps inside the 24px gutter. Character is the widest board and carries the largest knob (116px). Leaves inset 10px from their board; the Measured panel's leaf insets 14px.
+- **Boards** (y 98 to 576): widths 118 / 196 / 260 / 196 / 118 with 6px gaps inside the 24px gutter. Character is the widest board and carries the largest knob (116px). Leaves inset 10px from their board.
 - **Shared rows**: every board places caption, knob, meter caption, meter (158px tall), names, readout and bypass foot on the same y lines, so the chain reads as one row of instruments. One extra row, at y 276 to 300, holds the Limiter's mode segments: no existing row could take a 24px control there, so it sits in the controls zone between the drive value and the meter caption, level with Character's amount value.
 
 **The Shared Rows Rule.** Controls, meters, readouts and bypass keys sit on the same horizontal rows across all boards. A new stage element takes an existing row before it invents one.
@@ -280,13 +269,13 @@ For the web page: keep the 24px gutter, the 6px board gap and the 10px leaf inse
 Flat paper with exactly one depth device. Boards, tabs and the ground are flat colour. Each acetate leaf casts one short hard shadow: a 2px down-right offset of its board hue darkened (no blur). The two punched holes show the board through, with the same darkened hue as an inner rim at the upper left. The bypassed leaf has no lift; it lies face down (see Components).
 
 ### Shadow Vocabulary
-- **Leaf edge** (2px x, 2px y, 0 blur, board hue at 71% brightness): only under an acetate leaf on its own board, including the Measured panel.
+- **Leaf edge** (2px x, 2px y, 0 blur, board hue at 71% brightness): only under an acetate leaf on its own board.
 
 **The One Short Shadow Rule.** Only an acetate leaf casts a shadow, and only its own 2px edge. No soft shadows, glows or stacked elevation anywhere; this device is the acetate's thickness and never transfers to buttons, cards or the ground.
 
 ## Shapes
 
-Everything is rectangular with square corners: boards, leaves, bypass keys, size segments, meter bars, the over flag, the OPEN tag. Circles appear only where a physical object is round: knob caps and tracks, and the two punched holes. The only rounded corners belong to the index tabs (5px), each with one flush edge and one sloped shoulder (12px run) whose foot tucks under its board. Stage tabs slope to the right; the Measured tab, at the window's right edge, slopes to the left.
+Everything is rectangular with square corners: boards, leaves, bypass keys, size segments, meter bars, the over flag. Circles appear only where a physical object is round: knob caps and tracks, and the two punched holes. The only rounded corners belong to the index tabs (5px), each with one flush edge and one sloped shoulder (12px run) whose foot tucks under its board. Stage tabs slope to the right.
 
 **The Square Except Tabs Rule.** Corner radius is 0 everywhere except index tabs (5px). A rounded button or card breaks the paper-divider illusion.
 
@@ -322,12 +311,9 @@ Everything is rectangular with square corners: boards, leaves, bypass keys, size
 - **Style:** two abutting 72 x 24px ink-outlined segments sharing their middle edge, together exactly as wide as the bypass key below. Key type in caps, because the modes are names, not numbers (the size segments are mono).
 - **Selected / Pressed / Hover / Focus:** as the size segments. Face down, they dim with the leaf and stay live, like the knobs.
 
-### Measured Tab and Panel
-- **Tab:** violet, milk label, left-sloped shoulder. Hover rises 6px in two steps; open, it extends down to join its board.
-- **Panel:** a violet board replacing all five stages, with a single wide leaf. Left column: serif heading and prose, licence, the source code link (a caps caption over the address in mono, underlined, opening the browser), version, and the way back. Right column: a ruled table (Stage in grotesk, Null depth in mono, note in serif), then "Still open" items each tagged with an outlined OPEN tag. Escape closes it.
-
-### Ink Button
-- **Style:** square, 1.5px ink outline, key type, caps. Hover 2.25px outline; pressed fills ink with milk text. The Measured panel's way back.
+### Source Link
+- **Style:** "SOURCE CODE" in label caps (11px), ink, underlined 1px (1.5px on hover or press). In the header after the licence notice; opens the repository in the browser. **Focus:** 1.5px ink ring 3px outside.
+- The Measured tab and panel that used to hold the licence, the source and the null depths were removed on 2026-12-08; the null depths are in the README.
 
 ### Meters
 - **Level (In, Out):** two 14px bars, ink fill on an ink-10% trough, scale −60 to 0 dBFS with leaf-tint notches across the bars, peak readout below. The bar falls about 39 dB/s; the number holds a new peak 1.5s. The over state latches until the Out meter is clicked.
@@ -349,6 +335,6 @@ Everything is rectangular with square corners: boards, leaves, bypass keys, size
 - **Don't** build a grey graphite panel with a single orange accent.
 - **Don't** let the window or page resemble the commercial processor the sound is fitted to, or name it.
 - **Don't** use vermilion for anything but overs and errors.
-- **Don't** put serif type on a stage board, or colour text with the violet on the Measured panel.
+- **Don't** put serif type in the plugin window, or colour quiet text violet.
 - **Don't** round corners outside the index tabs, or add soft shadows, glows or gradients.
 - **Don't** put small caps eyebrows or kickers above headings; captions name a control or a meter directly.

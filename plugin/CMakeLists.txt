@@ -35,9 +35,7 @@ juce_add_binary_data(GoodKnobFonts SOURCES
     Resources/fonts/BarlowSemiCondensed-500.ttf
     Resources/fonts/BarlowSemiCondensed-700.ttf
     Resources/fonts/OverpassMono-500.ttf
-    Resources/fonts/OverpassMono-700.ttf
-    Resources/fonts/Literata-400.ttf
-    Resources/fonts/Literata-600.ttf)
+    Resources/fonts/OverpassMono-700.ttf)
 
 target_include_directories(GoodKnob PRIVATE Source)
 

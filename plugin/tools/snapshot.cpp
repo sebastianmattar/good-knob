@@ -120,15 +120,6 @@ int main (int argc, char** argv)
         ed->removeFromDesktop();
     }
 
-    // The Measured panel.
-    if (auto* b = dynamic_cast<juce::Button*> (findByTitle (content, "Measured")))
-    {
-        b->onClick();
-        pump (proc, feed, 60);
-        save (*ed, dir.getChildFile ("measured-2x.png"), 2.0f);
-        b->onClick();
-    }
-
     // Smallest and largest window sizes.
     ed->setSize (720, 450);  pump (proc, feed, 60); save (*ed, dir.getChildFile ("window-75pct-2x.png"), 2.0f);
     ed->setSize (1920, 1200); pump (proc, feed, 60); save (*ed, dir.getChildFile ("window-200pct.png"), 1.0f);

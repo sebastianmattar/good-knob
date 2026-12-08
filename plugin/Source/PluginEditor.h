@@ -3,15 +3,15 @@
 #include "PluginProcessor.h"
 
 // Good Knob's window: a tab rail over five stage boards (In, EQ, Character, Limiter, Out),
-// plus the Measured panel. Everything is laid out at 960x600 and scaled as a whole; see
+// under a header with the version, the licence and a link to the source. Everything is laid out at 960x600 and scaled as a whole; see
 // GoodKnobEditor::resized.
 namespace ui
 {
 inline constexpr int baseWidth = 960, baseHeight = 600;
 inline constexpr auto productName = "Good Knob";
-// Where the source is (AGPLv3): the Measured panel shows it as a link.
+// The licence notice and the source (AGPLv3), shown in the header.
+inline constexpr auto licence = "AGPL-3.0";
 inline constexpr auto sourceUrl = "https://github.com/sebastianmattar/good-knob";
-inline constexpr auto sourceText = "github.com/sebastianmattar/good-knob";
 } // namespace ui
 
 class GoodKnobEditor final : public juce::AudioProcessorEditor, private juce::Timer

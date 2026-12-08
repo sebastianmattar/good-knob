@@ -12,17 +12,16 @@ using juce::String;
 // ---- palette: a milk ground, one full-strength hue per stage board, ink controls ----
 // Vermilion is reserved for overs.
 const Colour milk (0xffeeebe3), ink (0xff16171a), inkQuiet (0xff5a554c), vermilion (0xffc22d17);
-const Colour hueIn (0xffe2702a), hueEq (0xfff0c232), hueCh (0xff4c9844), hueLim (0xff17979a), hueOut (0xff2a4bb0),
-             hueInfo (0xff5f41d6);
+const Colour hueIn (0xffe2702a), hueEq (0xfff0c232), hueCh (0xff4c9844), hueLim (0xff17979a), hueOut (0xff2a4bb0);
 
 // Secondary text on a leaf: ink leaning toward the board's hue.
 Colour quiet (Colour hue) { return ink.interpolatedWith (hue, 0.32f); }
 // The acetate leaf over a board: near-white, carrying a little of the board through.
 Colour leafColour (Colour hue) { return milk.interpolatedWith (hue, 0.1f); }
 
-// ---- type: Barlow Semi Condensed for names, Overpass Mono for values the plugin reports,
-// Literata only in the Measured panel. All embedded, so macOS and Windows render alike. ----
-enum class Face { label, labelBold, mono, monoBold, serif, serifBold };
+// ---- type: Barlow Semi Condensed for names, Overpass Mono for values the plugin reports.
+// Both embedded, so macOS and Windows render alike. ----
+enum class Face { label, labelBold, mono, monoBold };
 
 juce::Font font (Face f, float height, float tracking = 0.0f)
 {
@@ -31,8 +30,6 @@ juce::Font font (Face f, float height, float tracking = 0.0f)
         juce::Typeface::createSystemTypefaceFor (BinaryData::BarlowSemiCondensed700_ttf, BinaryData::BarlowSemiCondensed700_ttfSize),
         juce::Typeface::createSystemTypefaceFor (BinaryData::OverpassMono500_ttf, BinaryData::OverpassMono500_ttfSize),
         juce::Typeface::createSystemTypefaceFor (BinaryData::OverpassMono700_ttf, BinaryData::OverpassMono700_ttfSize),
-        juce::Typeface::createSystemTypefaceFor (BinaryData::Literata400_ttf, BinaryData::Literata400_ttfSize),
-        juce::Typeface::createSystemTypefaceFor (BinaryData::Literata600_ttf, BinaryData::Literata600_ttfSize),
     };
     return juce::Font (juce::FontOptions (faces[(int) f]).withHeight (height).withKerningFactor (tracking));
 }
@@ -65,10 +62,11 @@ const char* const stageName[] = { "IN", "EQ", "CHARACTER", "LIMITER", "OUT" };
 
 constexpr int boardX[] = { 24, 148, 350, 616, 818 }, boardW[] = { 118, 196, 260, 196, 118 };
 constexpr int tabH[] = { 28, 32, 38, 32, 28 };   // stepped up toward Character
-constexpr int boardTop = 98, boardBottom = 576, panelTop = 60;
+constexpr int boardTop = 98, boardBottom = 576;
 // Rows every board shares, so knobs, meters and bypasses line up along the chain.
 constexpr int rowCaption = 140, rowKnob = 158, rowMeterCaption = 312, meterTop = 330, meterBottom = 488,
               rowNames = 492, rowReadout = 507, rowFoot = 532, footH = 26;
+static_assert (rowCaption == rowKnob - 18, "a knob's caption sits 18 px above it (paintLeafContent)");
 // The limiter's mode switch: between its drive value and its meter, level with Character's amount value.
 constexpr int rowMode = 276, modeH = 24;
 constexpr int eqTop[] = { 140, 262, 384 };
@@ -254,45 +252,8 @@ struct ModeButton final : juce::Button
     }
 };
 
-// The Measured panel's index tab, in the header. It rises like a stage tab and, when open,
-// reaches down to join its violet board.
-struct MeasuredTab final : juce::Button
-{
-    MeasuredTab() : Button ("Measured")
-    {
-        setTitle ("Measured");
-        setDescription ("How closely each stage matches, the licence and the version");
-        setWantsKeyboardFocus (true);
-    }
-    int rise = 0;   // 0..2, stepped by the editor
-    void paintButton (Graphics& g, bool, bool) override
-    {
-        const auto r = getLocalBounds().toFloat().withTrimmedTop (6.0f - 3.0f * (float) rise);
-        g.setColour (hueInfo); g.fillPath (tabPath (r, false));
-        const auto text = r.withTrimmedLeft (shoulder + 8.0f).withTrimmedRight (12.0f).withHeight (32.0f);
-        g.setColour (milk); g.setFont (tabFont());
-        g.drawText ("MEASURED", text, Justification::centredLeft);
-        if (hasKeyboardFocus (false))
-            focusRing (g, text.withSizeKeepingCentre (text.getWidth() + 8.0f, 22.0f).translated (-4.0f, 0.0f), milk);
-    }
-};
-
-// An outlined ink button: the Measured panel's way back.
-struct InkButton final : juce::Button
-{
-    explicit InkButton (const String& text) : Button (text) { setWantsKeyboardFocus (true); }
-    void paintButton (Graphics& g, bool over, bool down) override
-    {
-        auto r = getLocalBounds().toFloat().reduced (4.0f);
-        if (down) { g.setColour (ink); g.fillRect (r); }
-        g.setColour (ink); g.drawRect (r, over ? 2.25f : 1.5f);
-        g.setColour (down ? milk : ink); g.setFont (capsFont (13.0f));
-        g.drawText (getButtonText().toUpperCase(), r, Justification::centred);
-        if (hasKeyboardFocus (false)) focusRing (g, r.expanded (3.0f));
-    }
-};
-
-// A link on the Measured panel: mono ink text, underlined, that opens the browser.
+// The header's source link: an underlined caps label that opens the repository in the browser.
+juce::Font linkFont() { return capsFont (11.0f); }
 struct LinkButton final : juce::Button
 {
     LinkButton (const String& text, const String& url) : Button (text), target (url)
@@ -304,13 +265,12 @@ struct LinkButton final : juce::Button
     const String target;
     void paintButton (Graphics& g, bool over, bool down) override
     {
-        const auto f = font (Face::monoBold, 12.0f);
-        const float w = textWidth (f, getButtonText());
-        const auto r = getLocalBounds().toFloat();
-        g.setColour (ink); g.setFont (f);
-        g.drawText (getButtonText(), r.withWidth (w + 1.0f), Justification::centredLeft);
-        g.fillRect (0.0f, r.getBottom() - 2.5f, w, over || down ? 1.5f : 1.0f);
-        if (hasKeyboardFocus (false)) focusRing (g, r.withWidth (w).expanded (3.0f, 1.0f));
+        const float w = textWidth (linkFont(), getButtonText());
+        const auto r = getLocalBounds().toFloat().reduced (3.0f);   // 3 px for the focus ring
+        g.setColour (ink); g.setFont (linkFont());
+        g.drawText (getButtonText(), r, Justification::centredLeft);
+        g.fillRect (r.getX(), r.getBottom() - 1.5f, w, over || down ? 1.5f : 1.0f);
+        if (hasKeyboardFocus (false)) focusRing (g, r.expanded (3.0f));
     }
 };
 
@@ -328,15 +288,6 @@ struct Peak
     }
 };
 
-void drawRich (Graphics& g, const String& text, const juce::Font& f, Colour c, Rectangle<float> area, float lineGap)
-{
-    juce::AttributedString a;
-    a.append (text, f, c);
-    a.setLineSpacing (lineGap);
-    a.setWordWrap (juce::AttributedString::byWord);
-    a.setJustification (Justification::topLeft);
-    a.draw (g, area);
-}
 } // namespace
 
 // ---- the content, laid out at 960x600 ----
@@ -434,29 +385,19 @@ public:
         bypass (params::limiterBypass, sLimiter);
         knob (params::outputGain, sOut, "GAIN", "", "Output gain", 72, 22, 15, rowKnob, gain);
 
+        sourceLink.setTitle ("Source code on GitHub");
+        sourceLink.setDescription ("Good Knob is free software under the GNU Affero General Public License v3");
+        sourceLink.setExplicitFocusOrder (order++);
+        sourceLink.setBounds (juce::roundToInt (headerLinkX()) - 3, 28, juce::roundToInt (textWidth (linkFont(), sourceLink.getButtonText())) + 7, 21);
+        addAndMakeVisible (sourceLink);
         for (int i = 0; i < 4; ++i)
         {
             auto& b = *sizes.emplace_back (std::make_unique<SizeButton> (std::array { 0.75f, 1.0f, 1.5f, 2.0f }[(size_t) i]));
-            b.setBounds (664 + i * 38, 20, 39, 24);
+            b.setBounds (sizeX + i * 38, 20, 39, 24);
             b.setExplicitFocusOrder (order++);
             b.onClick = [this, &b] { if (onScale) onScale (b.scale); };
             addAndMakeVisible (b);
         }
-        measuredTab.setExplicitFocusOrder (order++);
-        measuredTab.onClick = [this] { setInfo (! showInfo); };
-        measuredTab.onStateChange = [this] { measuredHover = measuredTab.isOver(); animate(); };
-        addAndMakeVisible (measuredTab);
-        sourceLink.setTitle ("Source code on GitHub");
-        sourceLink.setExplicitFocusOrder (order++);
-        sourceLink.setBounds (66, 428, 300, 18);
-        addChildComponent (sourceLink);
-        backButton.setTitle ("Back to the controls");
-        backButton.setExplicitFocusOrder (order++);
-        backButton.onClick = [this] { setInfo (false); };
-        backButton.setBounds (62, 492, 196, 40);
-        addChildComponent (backButton);
-
-        setInfo (false);
         addMouseListener (this, true);
         juce::Desktop::getInstance().addFocusChangeListener (this);
         applyVisibility();
@@ -497,21 +438,16 @@ public:
         for (int i = 0; i < 4; ++i) grHeld[i] = gr[i] > grHeld[i] ? gr[i] : grHeld[i] * 0.9f;
 
         if (motionPending()) animate();   // also catches bypass changes made by host automation
-        if (panelStep == 0)
-            for (int s : { (int) sIn, (int) sCharacter, (int) sLimiter, (int) sOut })
-                repaint (leafRect (s).withTop (meterTop - 4).withBottom (rowFoot + footH + 2));
+        for (int s : { (int) sIn, (int) sCharacter, (int) sLimiter, (int) sOut })
+            repaint (leafRect (s).withTop (meterTop - 4).withBottom (rowFoot + footH + 2));
     }
 
     void paint (Graphics& g) override
     {
         g.fillAll (milk);
         paintHeader (g);
-        if (panelStep < 2)
-        {
-            for (int s = 0; s < numStages; ++s) paintStage (g, s);
-            paintWires (g);
-        }
-        if (panelStep > 0) paintPanel (g);
+        for (int s = 0; s < numStages; ++s) paintStage (g, s);
+        paintWires (g);
     }
 
     void mouseMove (const juce::MouseEvent& e) override { hoverStage = stageAt (e.getEventRelativeTo (this).getPosition()); updateActive(); }
@@ -522,14 +458,8 @@ public:
     void mouseDown (const juce::MouseEvent& e) override
     {
         const auto p = e.getEventRelativeTo (this).getPosition();
-        if (overLatched && panelStep == 0 && leafRect (sOut).withTop (meterTop).contains (p)) { overLatched = false; repaint(); }
+        if (overLatched && leafRect (sOut).withTop (meterTop).contains (p)) { overLatched = false; repaint(); }
     }
-    bool keyPressed (const juce::KeyPress& k) override
-    {
-        if (k == juce::KeyPress::escapeKey && showInfo) { setInfo (false); return true; }
-        return false;
-    }
-
 private:
     struct Knob
     {
@@ -553,7 +483,7 @@ private:
     bool motionPending() const
     {
         for (int s = 0; s < numStages; ++s) if (tabStep[s] != tabTarget (s) || leafStep[s] != leafTarget (s)) return true;
-        return panelStep != (showInfo ? 2 : 0) || measuredTab.rise != (measuredHover || showInfo ? 2 : 0);
+        return false;
     }
     void animate()
     {
@@ -565,44 +495,23 @@ private:
     {
         auto toward = [] (int& v, int target) { if (v != target) v += v < target ? 1 : -1; };
         for (int s = 0; s < numStages; ++s) { toward (tabStep[s], tabTarget (s)); toward (leafStep[s], leafTarget (s)); }
-        toward (panelStep, showInfo ? 2 : 0);
-        toward (measuredTab.rise, measuredHover || showInfo ? 2 : 0);
         applyVisibility();
         repaint();
-        measuredTab.repaint();
         if (! motionPending()) stopTimer();
     }
     void applyVisibility()
     {
-        const bool controls = panelStep == 0;
         for (auto& k : knobs)
         {
-            k->s.setVisible (controls);
             // edge-on mid-flip the leaf carries nothing; face down its settings stay readable and live
             k->s.setAlpha (leafStep[k->stage] == 1 ? 0.0f : leafStep[k->stage] == 2 ? faceDownAlpha : 1.0f);
         }
-        for (auto& b : bypasses) b->b.setVisible (controls);
         for (auto& m : modes)
-        {
-            m->setVisible (controls);
             m->setAlpha (leafStep[sLimiter] == 1 ? 0.0f : leafStep[sLimiter] == 2 ? faceDownAlpha : 1.0f);
-        }
-        backButton.setVisible (panelStep == 2);
-        sourceLink.setVisible (panelStep == 2);
-    }
-    void setInfo (bool open)
-    {
-        const bool backHadFocus = backButton.hasKeyboardFocus (false);
-        showInfo = open;
-        measuredTab.setBounds (836, 10, 100, open ? panelTop - 10 : 42);
-        measuredTab.setToggleState (open, juce::dontSendNotification);
-        if (open) { hoverStage = -1; updateActive(); }
-        animate();
-        if (! open && backHadFocus) measuredTab.grabKeyboardFocus();
     }
     int stageAt (juce::Point<int> p) const
     {
-        if (showInfo || p.y < boardTop - 44 || p.y >= boardBottom) return -1;
+        if (p.y < boardTop - 44 || p.y >= boardBottom) return -1;
         for (int s = 0; s < numStages; ++s) if (p.x >= boardX[s] && p.x < boardX[s] + boardW[s]) return s;
         return -1;
     }
@@ -623,14 +532,24 @@ private:
     // ---- painting ----
     void paintHeader (Graphics& g)
     {
-        const auto title = font (Face::labelBold, 28.0f, 0.02f);
+        const auto title = headerTitle();
         g.setColour (ink); g.setFont (title);
         g.drawSingleLineText (String (ui::productName).toUpperCase(), 24, 42);
-        g.setColour (inkQuiet); g.setFont (font (Face::mono, 12.0f));
-        g.drawSingleLineText ("v" JucePlugin_VersionString, 24 + juce::roundToInt (textWidth (title, String (ui::productName).toUpperCase())) + 10, 42);
+        g.setColour (inkQuiet); g.setFont (headerSmall());
+        g.drawSingleLineText (versionText(), juce::roundToInt (headerVersionX()), 42);
+        g.drawSingleLineText (ui::licence, juce::roundToInt (headerLicenceX()), 42);
         g.setFont (capsFont (11.0f));
-        g.drawText ("SIZE %", Rectangle<int> (596, 20, 60, 24), Justification::centredRight);
+        g.drawText ("SIZE %", Rectangle<int> (sizeX - 68, 20, 60, 24), Justification::centredRight);
     }
+
+    // The header's left group: wordmark, version, licence, source link, 14 px apart.
+    static juce::Font headerTitle() { return font (Face::labelBold, 28.0f, 0.02f); }
+    static juce::Font headerSmall() { return font (Face::mono, 12.0f); }
+    static String versionText() { return "v" JucePlugin_VersionString; }
+    static float headerVersionX() { return 24.0f + textWidth (headerTitle(), String (ui::productName).toUpperCase()) + 10.0f; }
+    static float headerLicenceX() { return headerVersionX() + textWidth (headerSmall(), versionText()) + 14.0f; }
+    static float headerLinkX() { return headerLicenceX() + textWidth (headerSmall(), ui::licence) + 14.0f; }
+    static constexpr int sizeX = 936 - 4 * 38 - 1;   // the size segments end flush with the Out board
 
     void paintStage (Graphics& g, int s)
     {
@@ -802,80 +721,6 @@ private:
         }
     }
 
-    void paintPanel (Graphics& g)
-    {
-        const Rectangle<int> board (24, panelTop, 912, boardBottom - panelTop);
-        g.setColour (hueInfo);
-        if (panelStep == 1) { g.fillRect (board.withTrimmedTop (board.getHeight() / 2)); return; }
-        g.fillRect (board);
-        const auto leaf = board.reduced (14).toFloat();
-        g.setColour (hueInfo.darker (0.4f)); g.fillRect (leaf.translated (2.0f, 2.0f));
-        g.setColour (leafColour (hueInfo).interpolatedWith (milk, 0.4f)); g.fillRect (leaf);
-        punchHoles (g, leaf, hueInfo);
-        const auto q = inkQuiet;   // never violet: tinted text on this panel reads as a link
-
-        // left column: what the numbers are, licence, version
-        g.setColour (ink); g.setFont (font (Face::serifBold, 27.0f));
-        g.drawText ("Measured", Rectangle<int> (66, 100, 300, 36), Justification::centredLeft);
-        drawRich (g, String::fromUTF8 ("Good Knob\xe2\x80\x99s sound is fitted to a commercial mix-bus processor by measurement "
-                                       "alone: test signals in, outputs compared, nothing copied. Each figure is how deeply "
-                                       "Good Knob nulls against renders of that processor. Lower is closer."),
-                  font (Face::serif, 14.5f), ink, { 66.0f, 146.0f, 300.0f, 160.0f }, 5.0f);
-        drawRich (g, "Measured at 48 kHz only. Not measured yet: 44.1 and 96 kHz, and real music.",
-                  font (Face::serif, 14.5f), ink, { 66.0f, 262.0f, 300.0f, 50.0f }, 5.0f);
-        drawRich (g, "Free software under the GNU Affero General Public License v3. Made by Sebastian Mattar.",
-                  font (Face::serif, 13.0f), q, { 66.0f, 356.0f, 300.0f, 44.0f }, 3.0f);
-        g.setColour (ink); g.setFont (capsFont (12.0f));
-        g.drawText ("SOURCE CODE", Rectangle<int> (66, 410, 300, 16), Justification::centredLeft);   // the link below is a component
-        g.setColour (q); g.setFont (font (Face::mono, 12.0f));
-        g.drawText ("Version " JucePlugin_VersionString, Rectangle<int> (66, 452, 300, 16), Justification::centredLeft);
-
-        // right column: null depth per stage, then what is still open
-        const int x0 = 410, w = 484, cStage = 104, cDepth = 144;
-        g.setColour (q); g.setFont (capsFont (11.0f));
-        g.drawText ("STAGE", x0, 104, cStage, 14, Justification::centredLeft);
-        g.drawText ("NULL DEPTH", x0 + cStage, 104, cDepth, 14, Justification::centredLeft);
-        g.setColour (ink.withAlpha (0.25f)); g.fillRect (x0, 123, w, 1);
-        struct Row { const char* stage; const char* depth; const char* note; };
-        const Row rows[] = {
-            { "Bypass path", "\xe2\x88\x92" "127 dB", "Latency and fractional delay." },
-            { "EQ", "\xe2\x88\x92" "124 to \xe2\x88\x92" "128 dB", "Each band, across \xc2\xb1" "6 dB." },
-            { "Limiter", "\xe2\x88\x92" "107 dB", "Fitted mode, default drive. At +12 dB: \xe2\x88\x92" "98 dB on tones, \xe2\x88\x92" "51 dB on noise." },
-            { "Character", "\xe2\x88\x92" "48 to \xe2\x88\x92" "61 dB", "Four test renders. Each amount, 0 to 200\xc2\xa0%: \xe2\x88\x92" "56 to\xc2\xa0\xe2\x88\x92" "61\xc2\xa0" "dB." },
-        };
-        int y = 132;
-        for (auto& r : rows)
-        {
-            g.setColour (ink); g.setFont (font (Face::labelBold, 15.0f));
-            g.drawText (r.stage, x0, y, cStage, 20, Justification::centredLeft);
-            g.setFont (font (Face::monoBold, 13.5f));
-            g.drawText (String::fromUTF8 (r.depth), x0 + cStage, y, cDepth, 20, Justification::centredLeft);
-            drawRich (g, String::fromUTF8 (r.note), font (Face::serif, 13.0f), ink,
-                      { (float) (x0 + cStage + cDepth), (float) y + 1.0f, (float) (w - cStage - cDepth), 40.0f }, 2.0f);
-            y += 46;
-            g.setColour (ink.withAlpha (0.12f)); g.fillRect (x0, y - 8, w, 1);
-        }
-
-        g.setColour (ink); g.setFont (font (Face::serifBold, 16.0f));
-        g.drawText ("Still open", x0, y + 4, w, 22, Justification::centredLeft);
-        const char* open[] = {
-            "Character above 20 kHz: \xe2\x88\x92" "50.5 dB on sweeps and impulses.",
-            "Character on a 250 Hz pump: \xe2\x88\x92" "40 dB.",
-            "The attack of a 5 kHz level step: 0.2 to 0.4 dB off for 2 ms.",
-            "The high band\xe2\x80\x99s release, fitted as a compromise between two tests.",
-            "Input above 0 dBFS into Character: \xe2\x88\x92" "24 to \xe2\x88\x92" "38 dB at +12 dBFS.",
-        };
-        y += 34;
-        for (auto* line : open)
-        {
-            const Rectangle<float> tag ((float) x0, (float) y + 2.0f, 40.0f, 16.0f);
-            g.setColour (ink); g.drawRect (tag, 1.0f);
-            g.setFont (capsFont (10.0f)); g.drawText ("OPEN", tag, Justification::centred);
-            drawRich (g, String::fromUTF8 (line), font (Face::serif, 13.0f), ink, { (float) x0 + 50.0f, (float) y + 1.0f, (float) w - 50.0f, 22.0f }, 0.0f);
-            y += 26;
-        }
-    }
-
     GoodKnobProcessor& proc;
     Look look;
     std::vector<std::unique_ptr<Knob>> knobs;
@@ -883,15 +728,13 @@ private:
     std::vector<std::unique_ptr<SizeButton>> sizes;
     std::vector<std::unique_ptr<ModeButton>> modes;
     std::unique_ptr<juce::ParameterAttachment> modeAttachment;
-    MeasuredTab measuredTab;
-    InkButton backButton { "Back to controls" };
-    LinkButton sourceLink { ui::sourceText, ui::sourceUrl };
+    LinkButton sourceLink { "SOURCE CODE", ui::sourceUrl };
 
     Peak inPeak[2], outPeak[2], inNumber, outNumber;
     float grHeld[4] {};
-    bool overLatched = false, showInfo = false, measuredHover = false;
+    bool overLatched = false;
     int hoverStage = -1, focusStage = -1, activeStage = -1;
-    int tabStep[numStages] {}, leafStep[numStages] {}, panelStep = 0;
+    int tabStep[numStages] {}, leafStep[numStages] {};
 };
 
 GoodKnobEditor::GoodKnobEditor (GoodKnobProcessor& p)

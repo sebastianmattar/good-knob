@@ -156,15 +156,6 @@ components:
   mode-segment-selected:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.milk}"
-  ink-button:
-    backgroundColor: "transparent"
-    textColor: "{colors.ink}"
-    typography: "{typography.key}"
-    rounded: "{rounded.none}"
-    height: "32px"
-  ink-button-pressed:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.milk}"
   knob-cap:
     backgroundColor: "{colors.cap-white}"
     textColor: "{colors.ink}"
@@ -174,13 +165,11 @@ components:
     textColor: "{colors.milk}"
     typography: "{typography.label}"
     height: "26px"
-  open-tag:
+  source-link:
     backgroundColor: "transparent"
     textColor: "{colors.ink}"
     typography: "{typography.label-sm}"
     rounded: "{rounded.none}"
-    width: "40px"
-    height: "16px"
 ---
 
 # Design System: Good Knob
@@ -195,7 +184,7 @@ North Star: "The Manual's Tab Rail"
 Rules:
 - The One Board, One Hue Rule. A stage hue fills that stage's board and tab and nothing else.
 - The Vermilion Means Over Rule. Vermilion marks an over (or, on future surfaces, an error).
-- The Never Tinted Prose Rule. On the violet Measured panel, quiet text is Ink Quiet, never violet: tinted text there reads as a link.
+- The Never Tinted Prose Rule. On a violet surface, quiet text is Ink Quiet, never violet: tinted text there reads as a link.
 - The Three Voices Rule. Grotesk names, mono reports, serif explains.
 - The True Minus Rule. Negative numbers use the minus sign (U+2212), never a hyphen; signed gains carry an explicit "+"; a level below the meter floor is an em dash.
 - The Shared Rows Rule. Controls, meters, readouts and bypass keys sit on the same horizontal rows across all boards.
@@ -203,12 +192,12 @@ Rules:
 - The Square Except Tabs Rule. Corner radius is 0 everywhere except index tabs (5px).
 - The Two Frames Rule. No easing anywhere.
 Elevation:
-- Leaf edge (2px x, 2px y, 0 blur, board hue at 71% brightness): only under an acetate leaf on its own board, including the Measured panel.
+- Leaf edge (2px x, 2px y, 0 blur, board hue at 71% brightness): only under an acetate leaf on its own board.
 Don't:
 - Don't build a grey graphite panel with a single orange accent.
 - Don't let the window or page resemble the commercial processor the sound is fitted to, or name it.
 - Don't use vermilion for anything but overs and errors.
-- Don't put serif type on a stage board, or colour text with the violet on the Measured panel.
+- Don't put serif type in the plugin window, or colour quiet text violet.
 - Don't round corners outside the index tabs, or add soft shadows, glows or gradients.
 - Don't put small caps eyebrows or kickers above headings; captions name a control or a meter directly.
 Do:

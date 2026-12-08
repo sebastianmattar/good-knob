@@ -1,9 +1,8 @@
 The fonts in this folder are licensed under the SIL Open Font License, Version 1.1.
-Overpass Mono and Literata are static instances (latin subset) made from the Google Fonts releases.
+Overpass Mono is a static instance (latin subset) made from the Google Fonts release.
 
 BarlowSemiCondensed-*.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
 OverpassMono-*.ttf: Copyright 2021 The Overpass Project Authors (https://github.com/RedHatOfficial/Overpass)
-Literata-*.ttf: Copyright 2017 The Literata Project Authors (https://github.com/googlefonts/literata)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
