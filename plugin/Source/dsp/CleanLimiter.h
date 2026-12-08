@@ -3,6 +3,7 @@
 #include <juce_dsp/juce_dsp.h>
 #include <numeric>
 
+#include "Loudness.h"
 #include "ModelConfig.h"
 
 // The Clean limiter mode: our own design for mastering, not fitted to the reference (that is
@@ -99,7 +100,7 @@ public:
                 slot.driven[ch] = in[ch] * g;
                 slot.dry[ch] = in[ch];
                 // the BS.1770-4 meter's 4x outputs at nIn
-                for (const auto& phase : bs1770)
+                for (const auto& phase : bs1770::truePeakPhases)
                 {
                     double acc = 0.0;
                     for (size_t t = 0; t < phase.size(); ++t)
@@ -236,17 +237,6 @@ private:
             for (int t = 0; j + factor * t < n; ++t)
                 phases[(size_t) j].push_back (h[(size_t) (j + factor * t)] / total * factor);
     }
-
-    // ITU-R BS.1770-4 Annex 2: the true-peak meter's 4x interpolator, 4 phases of 12 taps
-    static constexpr std::array<std::array<double, 12>, 4> bs1770 { {
-        { 0.0017089843750, 0.0109863281250, -0.0196533203125, 0.0332031250000, -0.0594482421875, 0.1373291015625,
-          0.9721679687500, -0.1022949218750, 0.0476074218750, -0.0266113281250, 0.0148925781250, -0.0083007812500 },
-        { -0.0291748046875, 0.0292968750000, -0.0517578125000, 0.0891113281250, -0.1665039062500, 0.4650878906250,
-          0.7797851562500, -0.2003173828125, 0.1015625000000, -0.0582275390625, 0.0330810546875, -0.0189208984375 },
-        { -0.0189208984375, 0.0330810546875, -0.0582275390625, 0.1015625000000, -0.2003173828125, 0.7797851562500,
-          0.4650878906250, -0.1665039062500, 0.0891113281250, -0.0517578125000, 0.0292968750000, -0.0291748046875 },
-        { -0.0083007812500, 0.0148925781250, -0.0266113281250, 0.0476074218750, -0.1022949218750, 0.9721679687500,
-          0.1373291015625, -0.0594482421875, 0.0332031250000, -0.0196533203125, 0.0109863281250, 0.0017089843750 } } };
 
     // parameters
     int lookahead = 48, hold = 960, sustain = 2400, tpHalf = 16, box1 = 25, box2 = 25, pos1 = 0, pos2 = 0;

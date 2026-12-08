@@ -1,5 +1,6 @@
 // Regression test for Good Knob's sound: a fixed, generated test signal through the processor
 // at several settings, compared with stored outputs of this plugin itself (plugin/tests/golden).
+// `check` also makes sure Compare A | B survives saving and loading the plugin's state.
 // Usage: gkregress check <goldenDir>   exit 1 when any case drifts above the tolerance
 //        gkregress write <goldenDir>   after an intentional change to the sound
 #include "PluginProcessor.h"
@@ -30,6 +31,7 @@ const std::vector<Case> cases {
     { "oversampling-2x", { { params::oversampling, 1.0f }, { params::character, 1.0f } } },
     { "bypassed", { { params::eqBypass, 1.0f }, { params::characterBypass, 1.0f }, { params::limiterBypass, 1.0f } } },
     { "input-12", { { params::inputGain, 12.0f } } },
+    { "match-loudness", { { params::matchLoudness, 1.0f } } },
 };
 
 // Bass, a tone, noise from a fixed generator and a few hits, rising and falling in level.
@@ -71,6 +73,35 @@ juce::AudioBuffer<float> render (const Case& c, const juce::AudioBuffer<float>& 
 }
 
 juce::File goldenFile (const juce::File& dir, const Case& c) { return dir.getChildFile (juce::String (c.name) + ".f32"); }
+
+// Compare A | B: the other set survives saving and loading the plugin's state, and switching
+// back restores it, while Match Loudness stays out of both sets.
+bool compareSetsRoundTrip()
+{
+    auto set = [] (GoodKnobProcessor& p, const char* id, float v) { auto* q = p.apvts.getParameter (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
+    auto get = [] (GoodKnobProcessor& p, const char* id) { return p.apvts.getRawParameterValue (id)->load(); };
+    auto near = [] (float x, float y) { return std::abs (x - y) < 1e-4f; };   // values pass through the 0..1 range
+    GoodKnobProcessor a;
+    set (a, params::eqLow, 3.0f);                  // A
+    a.selectCompareSlot (1);
+    set (a, params::eqLow, -2.0f);                 // B, a copy of A until changed
+    set (a, params::matchLoudness, 1.0f);
+    juce::MemoryBlock state;
+    a.getStateInformation (state);
+
+    GoodKnobProcessor b;
+    b.setStateInformation (state.getData(), (int) state.getSize());
+    const bool loaded = b.compareSlot() == 1 && near (get (b, params::eqLow), -2.0f);
+    b.selectCompareSlot (0);
+    const bool switched = b.compareSlot() == 0 && near (get (b, params::eqLow), 3.0f)
+                       && get (b, params::matchLoudness) > 0.5f;
+    b.copyToOtherSlot();
+    b.selectCompareSlot (1);
+    const bool copied = near (get (b, params::eqLow), 3.0f);
+    std::cout << (loaded && switched && copied ? "ok    " : "FAIL  ") << "compare A | B: saved and loaded "
+              << (loaded ? "ok" : "wrong") << ", switch back " << (switched ? "ok" : "wrong") << ", copy " << (copied ? "ok" : "wrong") << "\n";
+    return loaded && switched && copied;
+}
 } // namespace
 
 int main (int argc, char** argv)
@@ -124,6 +155,9 @@ int main (int argc, char** argv)
                   << (finite ? "" : " (non-finite output)") << "\n";
     }
     if (! write)
+    {
         std::cout << (failed == 0 ? "all cases match" : juce::String (failed) + " case(s) drifted") << "\n";
+        failed += compareSetsRoundTrip() ? 0 : 1;
+    }
     return failed == 0 ? 0 : 1;
 }

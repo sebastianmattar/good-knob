@@ -53,6 +53,12 @@ void GoodKnobProcessor::prepareToPlay (double sampleRate, int /*samplesPerBlock*
     reportedLatency = latency;
     hostDelay.reset();
     hostFade.prepare (sampleRate, false);
+    for (auto* m : { &dryLoudness, &wetLoudness, &outLoudness }) m->prepare (sampleRate);
+    outTruePeak.reset();
+    matchTarget = matchDb = 0.0;
+    matchGlide = 1.0 - std::exp (-1.0 / sampleRate);   // 1 s time constant
+    matchMix.reset (sampleRate, 0.02);
+    matchMix.setCurrentAndTargetValue (matchLoudness->load() >= 0.5f ? 1.0f : 0.0f);
     firstBlock = true;
     resetPending.store (false);
     setLatencySamples (latency);
@@ -90,6 +96,8 @@ void GoodKnobProcessor::process (juce::AudioBuffer<float>& buffer, bool hostBypa
         fittedPad.reset();
         cleanPad.reset();
         hostDelay.reset();
+        for (auto* m : { &dryLoudness, &wetLoudness, &outLoudness }) m->reset();
+        outTruePeak.reset();
     }
     // the host's bypass state is known only from which process call it makes
     if (std::exchange (firstBlock, false))
@@ -201,10 +209,46 @@ void GoodKnobProcessor::processChunk (float* left, float* right, int n)
         raise (meters.grLimiter, heardMode == 1 ? cleanLimiter.gainReductionDb() : limiter.gainReductionDb());
 
     applyGain (outGain, outputGain->load(), left, right, n);
+    applyMatch (left, right, hostDry[0], hostDry[1], n);
     raise (meters.outPeak[0], peakOf (left));
     raise (meters.outPeak[1], peakOf (right));
+    float truePeak = 0.0f;
+    for (int i = 0; i < n; ++i)
+    {
+        outLoudness.push (left[i], right[i]);
+        truePeak = juce::jmax (truePeak, (float) outTruePeak.push (left[i], right[i]));
+    }
+    raise (meters.outTruePeak, truePeak);
+    if (outLoudness.takeUpdate())
+        meters.outLufs.store ((float) outLoudness.lufs(), std::memory_order_relaxed);
 
     hostFade.apply (left, right, hostDry[0], hostDry[1], n);
+}
+
+void GoodKnobProcessor::applyMatch (float* left, float* right, const float* dryLeft, const float* dryRight, int n)
+{
+    matchMix.setTargetValue (matchLoudness->load() >= 0.5f ? 1.0f : 0.0f);
+    for (int i = 0; i < n; ++i)
+    {
+        dryLoudness.push (dryLeft[i], dryRight[i]);
+        wetLoudness.push (left[i], right[i]);
+        const bool wetBlock = wetLoudness.takeUpdate(), dryBlock = dryLoudness.takeUpdate();   // they keep step
+        if (wetBlock && dryBlock)
+        {
+            // held through silence, where loudness says nothing
+            const double dry = dryLoudness.lufs(), wet = wetLoudness.lufs();
+            if (dry > -70.0 && wet > -70.0)
+                matchTarget = juce::jlimit (-24.0, 0.0, dry - wet);
+        }
+        matchDb += (matchTarget - matchDb) * matchGlide;
+        if (const float mix = matchMix.getNextValue(); mix > 0.0f)
+        {
+            const float g = (float) std::exp (matchDb * mix * (std::log (10.0) / 20.0));
+            left[i] *= g;
+            right[i] *= g;
+        }
+    }
+    meters.matchDb.store ((float) matchDb * matchMix.getCurrentValue(), std::memory_order_relaxed);
 }
 
 // A limiter mode that wasn't running starts from silence, at the current drive and bypass.
@@ -222,6 +266,56 @@ void GoodKnobProcessor::startLimiter (int mode, float drive, bool bypassed)
     }
 }
 
+namespace
+{
+// What a compare slot holds: the sound's settings, not oversampling or Match Loudness.
+constexpr const char* slotParams[] = { params::inputGain, params::outputGain, params::eqLow, params::eqMid, params::eqHigh,
+                                       params::eqBypass, params::character, params::characterBypass, params::limiterDrive,
+                                       params::limiterBypass, params::limiterMode };
+const juce::Identifier slotType ("CompareSlot"), slotProperty ("compareSlot");
+} // namespace
+
+juce::ValueTree GoodKnobProcessor::captureSlot()
+{
+    juce::ValueTree t (slotType);
+    for (auto* id : slotParams) t.setProperty (id, param (id)->load(), nullptr);
+    return t;
+}
+
+// as gestures, so the host records the change like a move of each control
+void GoodKnobProcessor::applySlot (const juce::ValueTree& t)
+{
+    for (auto* id : slotParams)
+    {
+        if (! t.hasProperty (id)) continue;
+        auto* p = apvts.getParameter (id);
+        const float v = p->convertTo0to1 ((float) t[id]);
+        if (juce::approximatelyEqual (v, p->getValue())) continue;
+        p->beginChangeGesture();
+        p->setValueNotifyingHost (v);
+        p->endChangeGesture();
+    }
+}
+
+void GoodKnobProcessor::selectCompareSlot (int s)
+{
+    juce::ValueTree other;
+    {
+        const juce::ScopedLock sl (slotLock);
+        if (s == slot) return;
+        other = storedSlot;   // invalid the first time: the new slot starts as a copy of this one
+        storedSlot = captureSlot();
+        slot = s;
+    }
+    if (other.isValid()) applySlot (other);
+}
+
+void GoodKnobProcessor::copyToOtherSlot()
+{
+    const juce::ScopedLock sl (slotLock);
+    storedSlot = captureSlot();
+}
+
 juce::AudioProcessorEditor* GoodKnobProcessor::createEditor()
 {
     return new GoodKnobEditor (*this);
@@ -231,6 +325,11 @@ void GoodKnobProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
     state.setProperty ("editorScale", editorScale, nullptr);
+    {
+        const juce::ScopedLock sl (slotLock);
+        state.setProperty (slotProperty, slot, nullptr);
+        if (storedSlot.isValid()) state.appendChild (storedSlot.createCopy(), nullptr);
+    }
     if (auto xml = state.createXml())
         copyXmlToBinary (*xml, destData);
 }
@@ -241,6 +340,12 @@ void GoodKnobProcessor::setStateInformation (const void* data, int sizeInBytes)
     {
         auto state = juce::ValueTree::fromXml (*xml);
         editorScale = juce::jlimit (0.75f, 2.0f, (float) state.getProperty ("editorScale", 1.0f));
+        {
+            const juce::ScopedLock sl (slotLock);
+            slot = juce::jlimit (0, 1, (int) state.getProperty (slotProperty, 0));
+            storedSlot = state.getChildWithName (slotType).createCopy();
+        }
+        state.removeChild (state.getChildWithName (slotType), nullptr);
         apvts.replaceState (state);
     }
 }

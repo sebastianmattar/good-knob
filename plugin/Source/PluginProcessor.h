@@ -6,14 +6,16 @@
 #include "dsp/BypassFade.h"
 #include "dsp/Character.h"
 #include "dsp/CleanLimiter.h"
+#include "dsp/Loudness.h"
 #include "dsp/Limiter.h"
 #include "dsp/ThreeBandEq.h"
 
-// Signal flow: input gain -> EQ -> Character -> Limiter -> output gain. Every stage's bypass,
-// and the host's, crossfades over 20 ms to that stage's input delayed by its latency. The
-// limiter has two modes, the fitted one and Clean, both delayed to the longer latency. Only the
-// selected one runs; on a switch the other starts fresh, runs until its output is valid, and
-// then the two crossfade, so switching doesn't click and the latency doesn't change.
+// Signal flow: input gain -> EQ -> Character -> Limiter -> output gain -> Match Loudness.
+// Every stage's bypass, and the host's, crossfades over 20 ms to that stage's input delayed by
+// its latency. The limiter has two modes, the fitted one and Clean, both delayed to the longer
+// latency. Only the selected one runs; on a switch the other starts fresh, runs until its
+// output is valid, and then the two crossfade, so switching doesn't click and the latency
+// doesn't change.
 class GoodKnobProcessor final : public juce::AudioProcessor
 {
 public:
@@ -59,7 +61,17 @@ public:
     {
         std::atomic<float> inPeak[2] { 0.0f, 0.0f }, outPeak[2] { 0.0f, 0.0f }; // linear, L/R sample peak since last read
         std::atomic<float> grLow { 0.0f }, grMid { 0.0f }, grHigh { 0.0f }, grLimiter { 0.0f }; // dB >= 0, largest since last read
+        std::atomic<float> outTruePeak { 0.0f };   // linear, the output's largest true peak since last read
+        std::atomic<float> outLufs { -HUGE_VALF }; // the output's short-term loudness (3 s), LUFS, latest
+        std::atomic<float> matchDb { 0.0f };       // Match Loudness's correction as heard now, dB <= 0
     } meters;
+
+    // A/B compare, from the message thread: two sets of the sound's settings. The parameters
+    // hold the selected slot; the other is stored. Oversampling and Match Loudness belong to
+    // neither: they stay as set while you switch.
+    int compareSlot() const { const juce::ScopedLock sl (slotLock); return slot; }
+    void selectCompareSlot (int);
+    void copyToOtherSlot();   // the other slot becomes a copy of this one
 
     // Editor scale (1.0 = 960x600), saved with the state, not automatable.
     float editorScale = 1.0f;
@@ -79,9 +91,11 @@ private:
     std::atomic<float>* limiterBypass = param (params::limiterBypass);
     std::atomic<float>* limiterMode = param (params::limiterMode);
     std::atomic<float>* oversampling = param (params::oversampling);
+    std::atomic<float>* matchLoudness = param (params::matchLoudness);
 
     void process (juce::AudioBuffer<float>& buffer, bool hostBypassed);
     void processChunk (float* left, float* right, int n);
+    void applyMatch (float* left, float* right, const float* dryLeft, const float* dryRight, int n);
     void applyGain (juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative>& smoothed, float db, float* left, float* right, int n);
 
     // Blocks are processed in chunks of at most this many samples (the stages' scratch size).
@@ -107,6 +121,20 @@ private:
     void startLimiter (int mode, float drive, bool bypassed);
     int heardMode = 0, pendingMode = -1;   // 0 = Fitted, 1 = Clean; pending = warming up or fading in
     int warmLeft = 0, warmExtra = 2400;    // samples until the pending mode's output is valid
+
+    // Match Loudness: the input (as the host bypass would play it) and the output are measured
+    // alike; the output is turned down by the difference, never up, gliding over about a second.
+    // The switch itself crossfades in 20 ms, so on/off compares at once.
+    bs1770::ShortTermLoudness dryLoudness, wetLoudness, outLoudness;   // input, output before and after the match
+    bs1770::TruePeakMeter outTruePeak;
+    double matchTarget = 0.0, matchDb = 0.0, matchGlide = 0.0;       // dB, dB, one-pole coefficient
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> matchMix { 0.0f };
+
+    juce::CriticalSection slotLock;
+    int slot = 0;
+    juce::ValueTree storedSlot;   // the other slot; invalid until the first switch
+    juce::ValueTree captureSlot();
+    void applySlot (const juce::ValueTree&);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GoodKnobProcessor)
 };

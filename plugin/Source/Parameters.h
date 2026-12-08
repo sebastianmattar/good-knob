@@ -21,6 +21,8 @@ inline constexpr auto limiterBypass = "limiter_bypass";
 inline constexpr auto limiterMode = "limiter_mode";
 // Ours: 2x oversampling of Character's saturators (less aliasing, 31 samples more latency)
 inline constexpr auto oversampling = "oversampling";
+// Ours: turns the output down to the input's loudness, for comparing with the bypass by ear
+inline constexpr auto matchLoudness = "match_loudness";
 
 juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 } // namespace params
