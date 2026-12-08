@@ -165,16 +165,6 @@ at −60 dB the difference is a thousandth of the signal. All renders are at 48 
 
 The Clean limiter mode is our own design, so it has no null depth.
 
-Still open:
-
-- Character above 20 kHz: −50.5 dB on sweeps and impulses.
-- Character driven by a loud 250 Hz tone: −40 dB.
-- The attack of a 5 kHz level step: 0.2 to 0.4 dB off for 2 ms.
-- The high band's release, fitted as a compromise between two tests.
-- Input above 0 dBFS into Character: −24 to −38 dB at +12 dBFS, though the harmonics match
-  within about 1 dB.
-- Not measured yet: 44.1 and 96 kHz, and real music.
-
 ## Status
 
 Version 0.1.1, still in development. Download it from the

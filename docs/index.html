@@ -73,10 +73,6 @@ figcaption { font-family: var(--mono); font-size: 13px; color: var(--quiet); mar
 .window { border: 1.5px solid var(--ink); }
 p.text, li { font-family: var(--serif); font-size: 16.5px; line-height: 1.6; max-width: 46em; }
 p.text + p.text { margin-top: 10px; }
-ul.open { list-style: none; padding: 0; }
-ul.open li { display: flex; gap: 14px; padding: 9px 0; border-top: 1px solid var(--rule); max-width: none; }
-ul.open li:last-child { border-bottom: 1px solid var(--rule); }
-.tag { flex: none; font-family: var(--grot); font-weight: 700; font-size: 12px; letter-spacing: .08em; border: 1px solid var(--ink); padding: 1px 7px; height: fit-content; margin-top: 3px; }
 pre { font-family: var(--mono); font-size: 14px; line-height: 1.6; background: rgba(22, 23, 26, .06); padding: 14px 16px; overflow-x: auto; margin-top: 10px; }
 code { font-family: var(--mono); font-size: .88em; }
 .steps { padding-left: 1.2em; margin-top: 8px; }
@@ -178,18 +174,6 @@ footer { margin-top: 64px; padding-top: 14px; border-top: 1.5px solid var(--ink)
         <picture><source media="(max-width: 640px)" srcset="diagrams/limiter-narrow.png" width="960" height="1440"><img src="diagrams/limiter.png" width="1920" height="720" alt="Fitted and Clean measured on the plugin: the gain through a loud 40 Hz note, where Fitted dips on every peak and Clean holds still, and the level of the rest of the mix around one loud hit, where Fitted stays about 1 dB down for most of a second and Clean is back within about 50 ms"></picture>
       </figure>
       <p class="text"><strong>Fitted</strong> is the limiter of the processor Good Knob is fitted to: loud and punchy, sample peaks at −0.1 dBFS, but not clean on bass, and true peaks can pass the ceiling. <strong>Clean</strong> is our own design for the end of a mastering chain: steady gain through a bass note, no tail after a hit, and true peaks at or below −0.1 dBTP on a BS.1770-4 meter. Switching between them crossfades, at the same latency.</p>
-    </section>
-
-    <section>
-      <h2>STILL OPEN</h2>
-      <ul class="open">
-        <li><span class="tag">OPEN</span><span>Character above 20 kHz: −50.5 dB on sweeps and impulses.</span></li>
-        <li><span class="tag">OPEN</span><span>Character driven by a loud 250 Hz tone: −40 dB.</span></li>
-        <li><span class="tag">OPEN</span><span>The attack of a 5 kHz level step: 0.2 to 0.4 dB off for 2 ms.</span></li>
-        <li><span class="tag">OPEN</span><span>The high band's release, fitted as a compromise between two tests.</span></li>
-        <li><span class="tag">OPEN</span><span>Input above 0 dBFS into Character: −24 to −38 dB at +12 dBFS, though the harmonics match within about 1 dB.</span></li>
-        <li><span class="tag">OPEN</span><span>Not measured yet: 44.1 and 96 kHz, and real music.</span></li>
-      </ul>
     </section>
 
     <section id="installing">

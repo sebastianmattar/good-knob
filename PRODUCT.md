@@ -93,7 +93,7 @@ Host-facing values are formatted to three decimals with no unit label, which the
 
 ## Product Principles
 
-1. **Measured, not claimed.** Any statement about how close Good Knob gets cites a null depth the repository actually measured, at the depth measured. Open items stay labelled open.
+1. **Measured, not claimed.** Any statement about how close Good Knob gets cites a null depth the repository actually measured, at the depth measured. Public material says that Good Knob is close and was made by measuring; it does not list the remaining gaps (decided 2026-12-08). Those stay in the local measurement notes.
 2. **Its own instrument.** Good Knob's identity owes nothing to the reference. Resemblance is a defect, not a tribute.
 3. **Only what exists.** The window and the page show the controls, meters and stages the plugin really implements, and no more.
 4. **Sessions don't break.** Parameter IDs, ranges, tapers and defaults are fixed by the fit and by users' saved projects. UI and naming changes never touch them.
