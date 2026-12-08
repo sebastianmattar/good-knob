@@ -20,6 +20,7 @@ juce_add_plugin(GoodKnob
     PLUGIN_CODE Gdkn
     FORMATS VST3 AU Standalone
     PRODUCT_NAME "Good Knob"
+    ICON_BIG Resources/icon/icon-1024.png   # drawn by tools/make_icon.py (icon.svg)
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE

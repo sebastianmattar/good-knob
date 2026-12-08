@@ -310,6 +310,11 @@ Everything is rectangular with square corners: boards, leaves, bypass keys, head
 - **Engaged:** "BYPASS" in ink. **Bypassed:** ink fill, "BYPASSED" in milk.
 - **Hover / Pressed:** outline thickens to 2.25px. **Focus:** 1.5px ink ring 3px outside.
 
+### App Icon
+- **Composition:** the five stage tabs as a stepped rail (In, EQ, Character tallest, Limiter, Out, in their hues) resting on an ink rule, over the knob exactly as the window draws it: ink value arc on an ink-14% track, white cap with an ink outline, ink pointer. Milk ground, flat, no gradients or shadows.
+- **Shape:** the platform's rounded app square (824px with 185px corners on a 1024 canvas): the one rounding outside the index tabs, because macOS asks for it.
+- **Source:** `plugin/Resources/icon/icon.svg`, drawn by `plugin/tools/make_icon.py`; `icon-1024.png` is the CMake `ICON_BIG` that JUCE turns into the macOS and Windows icons of the Standalone app.
+
 ### Header Segments (Oversampling)
 - **Style:** two abutting 39 x 24px ink-outlined segments, mono labels (1×, 2×).
 - **Selected / Pressed:** ink fill, milk label. **Hover:** ink at 10%. **Focus:** inner ring, milk on the selected segment.
