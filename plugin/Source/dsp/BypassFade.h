@@ -19,6 +19,8 @@ public:
     void jumpTo (bool bypassed) { fade.setCurrentAndTargetValue (bypassed ? 1.0f : 0.0f); }
 
     void setTarget (bool bypassed) { fade.setTargetValue (bypassed ? 1.0f : 0.0f); }
+    bool target() const { return fade.getTargetValue() >= 0.5f; }
+    bool settled() const { return ! fade.isSmoothing(); }
 
     // out holds the processed signal; dry the unprocessed one, aligned with it
     void apply (float* outL, float* outR, const float* dryL, const float* dryR, int numSamples)

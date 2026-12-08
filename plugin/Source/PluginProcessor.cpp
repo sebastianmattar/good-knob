@@ -32,7 +32,10 @@ void GoodKnobProcessor::prepareToPlay (double sampleRate, int /*samplesPerBlock*
     cleanLimiter.prepare (sampleRate);
     cleanLimiter.setDrive (limiterDrive->load());
     cleanLimiter.setBypass (limiterBypass->load() >= 0.5f);
-    modeFade.prepare (sampleRate, cleanMode());
+    heardMode = cleanMode() ? 1 : 0;
+    pendingMode = -1;
+    warmExtra = (int) std::lround (0.05 * sampleRate);   // lets the new mode's slow stage settle
+    modeFade.prepare (sampleRate, heardMode == 1);
     for (auto [pad, own] : { std::pair { &fittedPad, limiter.getLatency() }, std::pair { &cleanPad, cleanLimiter.getLatency() } })
     {
         const int extra = limiterLatency() - own;
@@ -101,7 +104,7 @@ void GoodKnobProcessor::process (juce::AudioBuffer<float>& buffer, bool hostBypa
     meters.grLow.store (characterBypass->load() >= 0.5f ? 0.0f : gr[0], std::memory_order_relaxed);
     meters.grMid.store (characterBypass->load() >= 0.5f ? 0.0f : gr[1], std::memory_order_relaxed);
     meters.grHigh.store (characterBypass->load() >= 0.5f ? 0.0f : gr[2], std::memory_order_relaxed);
-    const float limiterGr = cleanMode() ? cleanLimiter.gainReductionDb() : limiter.gainReductionDb();
+    const float limiterGr = heardMode == 1 ? cleanLimiter.gainReductionDb() : limiter.gainReductionDb();
     meters.grLimiter.store (limiterBypass->load() >= 0.5f ? 0.0f : juce::jmax (0.0f, limiterGr), std::memory_order_relaxed);
 }
 
@@ -143,26 +146,69 @@ void GoodKnobProcessor::processChunk (float* left, float* right, int n)
     eqFade.apply (left, right, eqDry[0], eqDry[1], n);
 
     characterStage.process (left, right, n, character->load(), characterBypass->load() >= 0.5f);
-    // limiter: both modes on the same input, each delayed to the longer latency, crossfaded
+    // limiter: the selected mode runs, delayed to the longer of the two latencies. On a switch
+    // the other mode starts fresh alongside it; once its output is valid the two crossfade,
+    // and when the fade has settled the old one stops.
+    const float drive = limiterDrive->load();
+    const bool limiterOff = limiterBypass->load() >= 0.5f;
+    const int want = cleanMode() ? 1 : 0;
+    if (pendingMode < 0 && want != heardMode)
+    {
+        pendingMode = want;
+        startLimiter (want, drive, limiterOff);
+        warmLeft = limiterLatency() + warmExtra;
+    }
+    else if (pendingMode >= 0 && warmLeft > 0 && want == heardMode)
+        pendingMode = -1;   // switched back before the fade began
     float* clean[] = { scratch.getWritePointer (4), scratch.getWritePointer (5) };
     std::copy (left, left + n, clean[0]);
     std::copy (right, right + n, clean[1]);
-    const float drive = limiterDrive->load();
-    const bool limiterOff = limiterBypass->load() >= 0.5f;
-    limiter.process (left, right, n, drive, limiterOff);
-    cleanLimiter.process (clean[0], clean[1], n, drive, limiterOff);
     float* fitted[] = { left, right };
     juce::dsp::AudioBlock<float> fittedBlock (fitted, 2, (size_t) n), cleanBlock (clean, 2, (size_t) n);
-    fittedPad.process (juce::dsp::ProcessContextReplacing<float> (fittedBlock));
-    cleanPad.process (juce::dsp::ProcessContextReplacing<float> (cleanBlock));
-    modeFade.setTarget (cleanMode());
+    if (heardMode == 0 || pendingMode == 0)
+    {
+        limiter.process (left, right, n, drive, limiterOff);
+        fittedPad.process (juce::dsp::ProcessContextReplacing<float> (fittedBlock));
+    }
+    if (heardMode == 1 || pendingMode == 1)
+    {
+        cleanLimiter.process (clean[0], clean[1], n, drive, limiterOff);
+        cleanPad.process (juce::dsp::ProcessContextReplacing<float> (cleanBlock));
+    }
+    const bool fading = pendingMode >= 0 && warmLeft <= 0;
+    modeFade.setTarget ((fading ? want : heardMode) == 1);
     modeFade.apply (left, right, clean[0], clean[1], n);
+    if (pendingMode >= 0)
+    {
+        if (fading && modeFade.settled())
+        {
+            if (modeFade.target() == (pendingMode == 1))
+                heardMode = pendingMode;
+            pendingMode = -1;
+        }
+        warmLeft -= n;
+    }
 
     applyGain (outGain, outputGain->load(), left, right, n);
     raise (meters.outPeak[0], peakOf (left));
     raise (meters.outPeak[1], peakOf (right));
 
     hostFade.apply (left, right, hostDry[0], hostDry[1], n);
+}
+
+// A limiter mode that wasn't running starts from silence, at the current drive and bypass.
+void GoodKnobProcessor::startLimiter (int mode, float drive, bool bypassed)
+{
+    if (mode == 0)
+    {
+        limiter.reset(); limiter.setDrive (drive); limiter.setBypass (bypassed);
+        fittedPad.reset();
+    }
+    else
+    {
+        cleanLimiter.reset(); cleanLimiter.setDrive (drive); cleanLimiter.setBypass (bypassed);
+        cleanPad.reset();
+    }
 }
 
 juce::AudioProcessorEditor* GoodKnobProcessor::createEditor()

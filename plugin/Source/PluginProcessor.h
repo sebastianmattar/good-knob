@@ -11,8 +11,9 @@
 
 // Signal flow: input gain -> EQ -> Character -> Limiter -> output gain. Every stage's bypass,
 // and the host's, crossfades over 20 ms to that stage's input delayed by its latency. The
-// limiter has two modes, the fitted one and Clean; both always run, aligned to the longer
-// latency, so switching between them crossfades too and the latency never changes.
+// limiter has two modes, the fitted one and Clean, both delayed to the longer latency. Only the
+// selected one runs; on a switch the other starts fresh, runs until its output is valid, and
+// then the two crossfade, so switching doesn't click and the latency doesn't change.
 class GoodKnobProcessor final : public juce::AudioProcessor
 {
 public:
@@ -100,6 +101,9 @@ private:
     PadDelay fittedPad, cleanPad; // each limiter's output delayed to the longer of the two latencies
     int limiterLatency() const { return std::max (limiter.getLatency(), cleanLimiter.getLatency()); }
     bool cleanMode() const { return limiterMode->load() >= 0.5f; }
+    void startLimiter (int mode, float drive, bool bypassed);
+    int heardMode = 0, pendingMode = -1;   // 0 = Fitted, 1 = Clean; pending = warming up or fading in
+    int warmLeft = 0, warmExtra = 2400;    // samples until the pending mode's output is valid
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GoodKnobProcessor)
 };
