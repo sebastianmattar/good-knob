@@ -47,6 +47,16 @@ add_custom_target(GoodKnobGitSha
     BYPRODUCTS ${GOODKNOB_GENERATED}/GitSha.h
     COMMENT "Reading the git commit")
 add_dependencies(GoodKnob GoodKnobGitSha)
+
+# macOS: sign each bundle ad hoc once the build has finished adding to it (the VST3 helper writes
+# moduleinfo.json after JUCE's own signing, which breaks the seal). Not notarized; see README.
+if(APPLE)
+    foreach(format IN ITEMS VST3 AU Standalone)
+        add_custom_command(TARGET GoodKnob_${format} POST_BUILD
+            COMMAND codesign --force --deep --sign - "$<TARGET_BUNDLE_DIR:GoodKnob_${format}>"
+            COMMENT "Signing the ${format} bundle ad hoc")
+    endforeach()
+endif()
 target_include_directories(GoodKnob PRIVATE ${GOODKNOB_GENERATED})
 
 target_compile_definitions(GoodKnob PUBLIC
