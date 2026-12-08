@@ -67,6 +67,31 @@ int main (int argc, char** argv)
     dir.createDirectory();
 
     GoodKnobProcessor proc;
+
+    // The meters from real processing (not the fed values below): loud noise through each
+    // limiter mode must show gain reduction on all four bars.
+    for (const char* mode : { "Fitted", "Clean" })
+    {
+        setParam (proc, params::limiterMode, juce::String (mode) == "Clean" ? 1.0f : 0.0f);
+        setParam (proc, params::limiterDrive, 12.0f);
+        proc.prepareToPlay (48000.0, 512);
+        juce::AudioBuffer<float> buf (2, 512);
+        juce::MidiBuffer midi;
+        juce::Random rng (1);
+        float peak[4] {};
+        for (int block = 0; block < 94; ++block)   // 1 s
+        {
+            for (int ch = 0; ch < 2; ++ch)
+                for (int i = 0; i < 512; ++i) buf.setSample (ch, i, 0.5f * (rng.nextFloat() * 2.0f - 1.0f));
+            proc.processBlock (buf, midi);
+            std::atomic<float>* m[] = { &proc.meters.grLow, &proc.meters.grMid, &proc.meters.grHigh, &proc.meters.grLimiter };
+            for (int k = 0; k < 4; ++k) peak[k] = juce::jmax (peak[k], m[k]->exchange (0.0f));
+        }
+        std::cout << "meters, real audio, " << mode << " limiter: low " << peak[0] << " mid " << peak[1]
+                  << " high " << peak[2] << " limiter " << peak[3] << " dB\n";
+    }
+    setParam (proc, params::limiterMode, 0.0f);
+    setParam (proc, params::limiterDrive, 5.0f);
     std::unique_ptr<juce::AudioProcessorEditor> ed (proc.createEditor());
     auto& content = *ed->getChildComponent (0);
     Feed feed;

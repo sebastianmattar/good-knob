@@ -73,7 +73,7 @@ Host-facing values are formatted to three decimals with no unit label, which the
 
 **Licensing:** JUCE is used under AGPLv3, so the release is AGPLv3 (`LICENSE`), and the plugin's source must be available to users. The local measurement harness is not part of the plugin and is not published.
 
-**Repository:** https://github.com/sebastianmattar/good-knob, public since 2026-12-08. The window's header links to it, next to the AGPL-3.0 notice. The per-stage null depths are in the README (the window's Measured panel was removed on 2026-12-08).
+**Repository:** https://github.com/sebastianmattar/good-knob, public since 2026-12-08. The window's bottom-right corner links to it, next to the version and the AGPL-3.0 notice. The per-stage null depths are in the README (the window's Measured panel was removed on 2026-12-08).
 
 **Undecided product facts:** code signing and notarization for release.
 

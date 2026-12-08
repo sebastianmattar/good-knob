@@ -58,7 +58,7 @@ public:
     struct Meters
     {
         std::atomic<float> inPeak[2] { 0.0f, 0.0f }, outPeak[2] { 0.0f, 0.0f }; // linear, L/R sample peak since last read
-        std::atomic<float> grLow { 0.0f }, grMid { 0.0f }, grHigh { 0.0f }, grLimiter { 0.0f }; // dB, >= 0
+        std::atomic<float> grLow { 0.0f }, grMid { 0.0f }, grHigh { 0.0f }, grLimiter { 0.0f }; // dB >= 0, largest since last read
     } meters;
 
     // Editor scale (1.0 = 960x600), saved with the state, not automatable.

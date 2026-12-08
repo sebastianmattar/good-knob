@@ -75,6 +75,7 @@ public:
     void setDrive (float driveDb) { drive.setCurrentAndTargetValue (juce::Decibels::decibelsToGain ((double) driveDb)); }
     void setBypass (bool bypassed) { bypassFade.setCurrentAndTargetValue (bypassed ? 1.0 : 0.0); }
 
+    // the largest gain reduction in the last process() call, dB >= 0
     float gainReductionDb() const { return (float) lastGr; }
 
     void process (float* left, float* right, int numSamples, float driveDb, bool bypassed)
@@ -83,6 +84,7 @@ public:
         bypassFade.setTargetValue (bypassed ? 1.0 : 0.0);
         const int lat = latency();
         const auto ringMask = (int64_t) ring.size() - 1;
+        lastGr = 0.0;
         for (int i = 0; i < numSamples; ++i)
         {
             const double g = drive.getNextValue();
@@ -117,7 +119,7 @@ public:
 
             // 3. gain reduction for k, applied to the audio of k - lookahead
             const double gr = std::max (0.0, gainReduction (k, req));
-            lastGr = gr;
+            lastGr = std::max (lastGr, gr);
             const auto& out = ring[(size_t) ((nIn - lat) & ringMask)];
             const double gain = std::exp (-gr * (std::log (10.0) / 20.0));
             const double b = bypassFade.getNextValue();

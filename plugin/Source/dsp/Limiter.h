@@ -54,13 +54,15 @@ public:
     // Jump to bypassed or not without the 20 ms crossfade (after prepare / a transport reset).
     void setBypass (bool bypassed) { bypassFade.setCurrentAndTargetValue (bypassed ? 1.0 : 0.0); }
 
-    float gainReductionDb() const { return (float) juce::Decibels::gainToDecibels (1.0 / prevEnv); }
+    // the largest gain reduction in the last process() call, dB >= 0
+    float gainReductionDb() const { return (float) (20.0 * std::log10 (blockMaxEnv)); }
 
     void process (float* left, float* right, int numSamples, float driveDb, bool bypassed)
     {
         drive.setTargetValue (juce::Decibels::decibelsToGain ((double) driveDb));
         bypassFade.setTargetValue (bypassed ? 1.0 : 0.0);
         const int lat = getLatency();
+        blockMaxEnv = 1.0;
         for (int i = 0; i < numSamples; ++i)
         {
             const double g = drive.getNextValue();
@@ -81,6 +83,7 @@ public:
             // 3. envelope and output for sample m = nIn - latency
             const int64_t m = nIn - lat;
             const double e = envelope (m);
+            blockMaxEnv = std::max (blockMaxEnv, e);
             const auto slot = (size_t) (m & ringMask);
             // bypassed: the input delayed by the latency. Both run all the time and switching
             // crossfades between them over 20 ms, so it doesn't click.
@@ -200,7 +203,7 @@ private:
     int64_t nIn = 0, qHead = 0, qTail = 0;
     Mode mode = Mode::idle;
     juce::SmoothedValue<double, juce::ValueSmoothingTypes::Linear> bypassFade { 0.0 };
-    double p0 = 1.0, pSlope = 0.0, slow = 1.0, prevEnv = 1.0;
+    double p0 = 1.0, pSlope = 0.0, slow = 1.0, prevEnv = 1.0, blockMaxEnv = 1.0;
     int64_t pStart = 0, pTarget = -1;
     juce::SmoothedValue<double, juce::ValueSmoothingTypes::Multiplicative> drive { 1.0 };
 };

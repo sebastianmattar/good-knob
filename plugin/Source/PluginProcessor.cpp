@@ -101,13 +101,6 @@ void GoodKnobProcessor::process (juce::AudioBuffer<float>& buffer, bool hostBypa
     auto* right = buffer.getWritePointer (1);
     for (int start = 0; start < n; start += chunkSize)
         processChunk (left + start, right + start, std::min (chunkSize, n - start));
-
-    const auto gr = characterStage.gainReductionDb();
-    meters.grLow.store (characterBypass->load() >= 0.5f ? 0.0f : gr[0], std::memory_order_relaxed);
-    meters.grMid.store (characterBypass->load() >= 0.5f ? 0.0f : gr[1], std::memory_order_relaxed);
-    meters.grHigh.store (characterBypass->load() >= 0.5f ? 0.0f : gr[2], std::memory_order_relaxed);
-    const float limiterGr = heardMode == 1 ? cleanLimiter.gainReductionDb() : limiter.gainReductionDb();
-    meters.grLimiter.store (limiterBypass->load() >= 0.5f ? 0.0f : juce::jmax (0.0f, limiterGr), std::memory_order_relaxed);
 }
 
 void GoodKnobProcessor::applyGain (juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative>& smoothed,
@@ -197,6 +190,15 @@ void GoodKnobProcessor::processChunk (float* left, float* right, int n)
         }
         warmLeft -= n;
     }
+
+    // gain-reduction meters: the largest reduction since the window last read them
+    if (characterBypass->load() < 0.5f)
+    {
+        const auto gr = characterStage.gainReductionDb();
+        raise (meters.grLow, gr[0]); raise (meters.grMid, gr[1]); raise (meters.grHigh, gr[2]);
+    }
+    if (limiterBypass->load() < 0.5f)
+        raise (meters.grLimiter, heardMode == 1 ? cleanLimiter.gainReductionDb() : limiter.gainReductionDb());
 
     applyGain (outGain, outputGain->load(), left, right, n);
     raise (meters.outPeak[0], peakOf (left));

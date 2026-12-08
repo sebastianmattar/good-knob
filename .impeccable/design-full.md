@@ -235,7 +235,7 @@ All six faces are embedded (OFL), so the window renders identically on macOS and
 **Character:** A tight, upright grotesk set in tracked caps does the naming like the printed tabs of a manual; a sturdy mono reports numbers like a readout; a warm book serif appears only where the product explains its method, which is the web page, not the window.
 
 ### Hierarchy
-- **Wordmark** (700, 28px, tracking 0.02em, caps): "GOOD KNOB" in the header, followed by the version in mono-small Ink Quiet.
+- **Wordmark** (700, 28px, tracking 0.02em, caps): "GOOD KNOB" in the header.
 - **Tab** (700, 14px, tracking 0.06em, caps): stage tab labels.
 - **Label** (700, 12px, tracking 0.08em, caps): control captions (GAIN, AMOUNT, INPUT GAIN, LOW / MID / HIGH) and the source line.
 - **Label Small** (700, 11px, tracking 0.08em, caps): meter captions, channel and band letters, column headers, the size label.
@@ -255,7 +255,8 @@ All six faces are embedded (OFL), so the window renders identically on macOS and
 
 A fixed 960 x 600 canvas at 8:5, scaled as a whole between 75% and 200% (segment presets 75 / 100 / 150 / 200, plus a free corner resize locked to the aspect ratio). Nothing reflows; the window is one composition.
 
-- **Header** (0 to 60px): wordmark at the 24px gutter, then the version and the licence notice (AGPL-3.0), both mono in Ink Quiet, and the SOURCE CODE link, 14px apart on the wordmark's baseline. At the right, the OVERSAMPLING segments (1× | 2×), then 24px on the SIZE % segments, which end flush with the Out board's right edge.
+- **Header** (0 to 60px): wordmark at the 24px gutter; at the right, the OVERSAMPLING segments (1× | 2×), then 24px on the SIZE % segments, which end flush with the Out board's right edge.
+- **Corner** (below the boards, baseline 592): the version and the licence notice (AGPL-3.0), both mono in Ink Quiet, and the SOURCE CODE link, 14px apart, ending flush with the Out board's right edge, clear of the resize corner.
 - **Tab rail** (above the boards, from y 60): five stage tabs, stepped up toward Character (28 / 32 / 38 / 32 / 28px tall). Ink arrows (1.5px, 7px heads) run from each tab's shoulder to the next board, 12px above the board tops.
 - **Boards** (y 98 to 576): widths 118 / 196 / 260 / 196 / 118 with 6px gaps inside the 24px gutter. Character is the widest board and carries the largest knob (116px). Leaves inset 10px from their board.
 - **Shared rows**: every board places caption, knob, meter caption, meter (158px tall), names, readout and bypass foot on the same y lines, so the chain reads as one row of instruments. One extra row, at y 276 to 300, holds the Limiter's mode segments: no existing row could take a 24px control there, so it sits in the controls zone between the drive value and the meter caption, level with Character's amount value.
@@ -312,7 +313,7 @@ Everything is rectangular with square corners: boards, leaves, bypass keys, size
 - **Selected / Pressed / Hover / Focus:** as the size segments. Face down, they dim with the leaf and stay live, like the knobs.
 
 ### Source Link
-- **Style:** "SOURCE CODE" in label caps (11px), ink, underlined 1px (1.5px on hover or press). In the header after the licence notice; opens the repository in the browser. **Focus:** 1.5px ink ring 3px outside.
+- **Style:** "SOURCE CODE" in label caps (11px), ink, underlined 1px (1.5px on hover or press). In the bottom-right corner after the licence notice; opens the repository in the browser. **Focus:** 1.5px ink ring 3px outside.
 - The Measured tab and panel that used to hold the licence, the source and the null depths were removed on 2026-12-08; the null depths are in the README.
 
 ### Meters

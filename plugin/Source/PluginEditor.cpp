@@ -392,7 +392,7 @@ public:
         sourceLink.setTitle ("Source code on GitHub");
         sourceLink.setDescription ("Good Knob is free software under the GNU Affero General Public License v3");
         sourceLink.setExplicitFocusOrder (order++);
-        sourceLink.setBounds (juce::roundToInt (headerLinkX()) - 3, 28, juce::roundToInt (textWidth (linkFont(), sourceLink.getButtonText())) + 7, 21);
+        sourceLink.setBounds (juce::roundToInt (footLinkX()) - 3, footBaseline - 14, juce::roundToInt (textWidth (linkFont(), sourceLink.getButtonText())) + 7, 21);
         addAndMakeVisible (sourceLink);
         {
             // Oversampling 1x | 2x, built like the size segments, left of them
@@ -458,7 +458,7 @@ public:
         }
         inNumber.feed (juce::jmax (inPeak[0].bar, inPeak[1].bar));
         outNumber.feed (juce::jmax (outPeak[0].bar, outPeak[1].bar));
-        const float gr[] = { proc.meters.grLow.load(), proc.meters.grMid.load(), proc.meters.grHigh.load(), proc.meters.grLimiter.load() };
+        const float gr[] = { take (proc.meters.grLow), take (proc.meters.grMid), take (proc.meters.grHigh), take (proc.meters.grLimiter) };
         for (int i = 0; i < 4; ++i) grHeld[i] = gr[i] > grHeld[i] ? gr[i] : grHeld[i] * 0.9f;
 
         if (motionPending()) animate();   // also catches bypass changes made by host automation
@@ -559,21 +559,24 @@ private:
         const auto title = headerTitle();
         g.setColour (ink); g.setFont (title);
         g.drawSingleLineText (String (ui::productName).toUpperCase(), 24, 42);
-        g.setColour (inkQuiet); g.setFont (headerSmall());
-        g.drawSingleLineText (versionText(), juce::roundToInt (headerVersionX()), 42);
-        g.drawSingleLineText (ui::licence, juce::roundToInt (headerLicenceX()), 42);
+        g.setColour (inkQuiet); g.setFont (footSmall());   // the bottom-right corner, under the Out board
+        g.drawSingleLineText (versionText(), juce::roundToInt (footVersionX()), footBaseline);
+        g.drawSingleLineText (ui::licence, juce::roundToInt (footLicenceX()), footBaseline);
         g.setFont (capsFont (11.0f));
         g.drawText ("SIZE %", Rectangle<int> (sizeX - 68, 20, 60, 24), Justification::centredRight);
         g.drawText ("OVERSAMPLING", Rectangle<int> (oversamplingX - 108, 20, 100, 24), Justification::centredRight);
     }
 
-    // The header's left group: wordmark, version, licence, source link, 14 px apart.
+    // The header: the wordmark at the left, oversampling and size at the right.
     static juce::Font headerTitle() { return font (Face::labelBold, 28.0f, 0.02f); }
-    static juce::Font headerSmall() { return font (Face::mono, 12.0f); }
+    // The bottom-right corner: version, licence and source link, 14 px apart, ending at the
+    // Out board's right edge, on a baseline in the strip below the boards.
+    static constexpr int footBaseline = 592;
+    static juce::Font footSmall() { return font (Face::mono, 12.0f); }
     static String versionText() { return "v" JucePlugin_VersionString; }
-    static float headerVersionX() { return 24.0f + textWidth (headerTitle(), String (ui::productName).toUpperCase()) + 10.0f; }
-    static float headerLicenceX() { return headerVersionX() + textWidth (headerSmall(), versionText()) + 14.0f; }
-    static float headerLinkX() { return headerLicenceX() + textWidth (headerSmall(), ui::licence) + 14.0f; }
+    static float footLinkX() { return 936.0f - textWidth (linkFont(), "SOURCE CODE"); }
+    static float footLicenceX() { return footLinkX() - 14.0f - textWidth (footSmall(), ui::licence); }
+    static float footVersionX() { return footLicenceX() - 14.0f - textWidth (footSmall(), versionText()); }
     static constexpr int sizeX = 936 - 4 * 38 - 1;   // the size segments end flush with the Out board
     static constexpr int oversamplingX = sizeX - 68 - 24 - 2 * 38 - 1;   // its two segments, 24 px left of "SIZE %"
 

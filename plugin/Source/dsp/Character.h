@@ -105,6 +105,7 @@ public:
 
     int getLatency() const { return latency + (oversampling ? osLatency : 0); }
 
+    // each band's largest gain reduction in the last process() call, dB >= 0
     std::array<float, 3> gainReductionDb() const { return grDb; }
 
     // amount: the Character parameter, 0..1 (0..200 %). oversample: run the saturators at 2x.
@@ -134,7 +135,7 @@ public:
         amountSmoothed.setTargetValue (std::clamp ((double) amount, 0.0, 1.0));
         const bool gliding = amountSmoothed.isSmoothing();
         auto amt = amountAt (amountSmoothed.getCurrentValue());
-        std::array<double, 3> lastGain {};
+        std::array<double, 3> minGain { 1.0, 1.0, 1.0 };
 
         // 1. split, detect, and apply each band's gain: the band's L and R before saturation
         for (int i = 0; i < n; ++i)
@@ -157,7 +158,7 @@ public:
                                                    : 20.0 * std::log10 (env[b] + 1e-30);
                 const double full = std::pow (10.0, -gainReduction (bc, level) / 20.0);
                 const double g = 1.0 - amt.blend[b] * (1.0 - full);
-                lastGain[b] = g;
+                minGain[b] = std::min (minGain[b], g);
                 const double gm = amt.makeup[b] * g;
                 preSat[2 * b][(size_t) i] = gm * (m0 + band[1][b]);
                 preSat[2 * b + 1][(size_t) i] = gm * (m0 - band[1][b]);
@@ -166,7 +167,7 @@ public:
             }
         }
         for (size_t b = 0; b < 3; ++b)
-            grDb[b] = (float) (20.0 * std::log10 (lastGain[b]));
+            grDb[b] = (float) (-20.0 * std::log10 (minGain[b]));
 
         // 2. saturate L and R, then widen: the width acts on the saturated side signal (the
         //    other order distorts wide material 6-13 dB more than the reference)
