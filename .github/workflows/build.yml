@@ -1,0 +1,122 @@
+# Builds Good Knob for macOS (VST3, AU, Standalone; universal arm64 + x86_64) and Windows
+# (VST3, Standalone), validates the plugins with pluginval (and auval on macOS), and keeps the
+# zipped builds as workflow artifacts. A tag vX.Y.Z (matching the version in
+# plugin/CMakeLists.txt) also publishes them as a GitHub release.
+#
+# The builds are not code-signed or notarized yet: see "Installing" in README.md.
+
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PLUGINVAL_VERSION: v1.0.4
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            os: macos-latest
+            configure: >-
+              -DCMAKE_BUILD_TYPE=Release
+              "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+              -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+            pluginval: pluginval_macOS.zip
+          - name: Windows
+            os: windows-latest
+            configure: -A x64
+            pluginval: pluginval_Windows.zip
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Version
+        id: version
+        run: |
+          version=$(sed -nE 's/^project\(GoodKnob VERSION ([0-9.]+).*/\1/p' plugin/CMakeLists.txt)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" == refs/tags/v* && "${GITHUB_REF_NAME#v}" != "$version" ]]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match the version in plugin/CMakeLists.txt ($version)"
+            exit 1
+          fi
+
+      - name: Configure
+        run: cmake -S plugin -B build ${{ matrix.configure }}
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: pluginval
+        run: |
+          curl -sSLo pluginval.zip "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL_VERSION/${{ matrix.pluginval }}"
+          unzip -q pluginval.zip -d pluginval
+          if [[ "$RUNNER_OS" == macOS ]]; then pv=pluginval/pluginval.app/Contents/MacOS/pluginval; else pv=pluginval/pluginval.exe; fi
+          "$pv" --strictness-level 10 --skip-gui-tests \
+                --sample-rates 44100,48000,96000,192000 --block-sizes 32,64,256,512,1024,4096 \
+                --validate "build/GoodKnob_artefacts/Release/VST3/Good Knob.vst3"
+
+      - name: auval
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "build/GoodKnob_artefacts/Release/AU/Good Knob.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          sleep 5
+          auval -v aufx Gdkn Smtr
+
+      - name: Package
+        run: |
+          out="Good-Knob-${{ steps.version.outputs.version }}-${{ matrix.name }}"
+          mkdir -p "dist/$out"
+          cd build/GoodKnob_artefacts/Release
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            cp -R "VST3/Good Knob.vst3" "AU/Good Knob.component" "Standalone/Good Knob.app" "$GITHUB_WORKSPACE/dist/$out/"
+            cp "$GITHUB_WORKSPACE/LICENSE" "$GITHUB_WORKSPACE/dist/$out/"
+            cd "$GITHUB_WORKSPACE/dist" && ditto -c -k --keepParent "$out" "$out.zip"
+          else
+            cp -R "VST3/Good Knob.vst3" "Standalone/Good Knob.exe" "$GITHUB_WORKSPACE/dist/$out/"
+            cp "$GITHUB_WORKSPACE/LICENSE" "$GITHUB_WORKSPACE/dist/$out/"
+            cd "$GITHUB_WORKSPACE/dist" && 7z a -tzip "$out.zip" "$out" > /dev/null
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Good-Knob-${{ matrix.name }}
+          path: dist/*.zip
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.zip \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Good Knob ${GITHUB_REF_NAME#v}" \
+            --notes "Builds for macOS (VST3, AU, Standalone; Apple Silicon and Intel) and Windows (VST3, Standalone). They are not code-signed yet: see Installing in the README."
