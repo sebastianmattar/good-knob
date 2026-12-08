@@ -99,11 +99,12 @@ void GoodKnobProcessor::process (juce::AudioBuffer<float>& buffer, bool hostBypa
         for (auto* m : { &dryLoudness, &wetLoudness, &outLoudness }) m->reset();
         outTruePeak.reset();
     }
-    // the host's bypass state is known only from which process call it makes
+    // bypassed by the parameter, or by a host that calls processBlockBypassed
+    const bool bypassed = hostBypassed || bypass->load() >= 0.5f;
     if (std::exchange (firstBlock, false))
-        hostFade.jumpTo (hostBypassed);
+        hostFade.jumpTo (bypassed);
     else
-        hostFade.setTarget (hostBypassed);
+        hostFade.setTarget (bypassed);
 
     auto* left = buffer.getWritePointer (0);
     auto* right = buffer.getWritePointer (1);
@@ -199,17 +200,22 @@ void GoodKnobProcessor::processChunk (float* left, float* right, int n)
         warmLeft -= n;
     }
 
-    // gain-reduction meters: the largest reduction since the window last read them
-    if (characterBypass->load() < 0.5f)
+    // gain-reduction meters: the largest reduction since the window last read them, of the
+    // stages being heard
+    const bool heard = ! hostFade.target();
+    if (heard && characterBypass->load() < 0.5f)
     {
         const auto gr = characterStage.gainReductionDb();
         raise (meters.grLow, gr[0]); raise (meters.grMid, gr[1]); raise (meters.grHigh, gr[2]);
     }
-    if (limiterBypass->load() < 0.5f)
+    if (heard && limiterBypass->load() < 0.5f)
         raise (meters.grLimiter, heardMode == 1 ? cleanLimiter.gainReductionDb() : limiter.gainReductionDb());
 
     applyGain (outGain, outputGain->load(), left, right, n);
     applyMatch (left, right, hostDry[0], hostDry[1], n);
+    hostFade.apply (left, right, hostDry[0], hostDry[1], n);
+
+    // the Out meters: what leaves the plugin
     raise (meters.outPeak[0], peakOf (left));
     raise (meters.outPeak[1], peakOf (right));
     float truePeak = 0.0f;
@@ -221,8 +227,6 @@ void GoodKnobProcessor::processChunk (float* left, float* right, int n)
     raise (meters.outTruePeak, truePeak);
     if (outLoudness.takeUpdate())
         meters.outLufs.store ((float) outLoudness.lufs(), std::memory_order_relaxed);
-
-    hostFade.apply (left, right, hostDry[0], hostDry[1], n);
 }
 
 void GoodKnobProcessor::applyMatch (float* left, float* right, const float* dryLeft, const float* dryRight, int n)
@@ -268,7 +272,7 @@ void GoodKnobProcessor::startLimiter (int mode, float drive, bool bypassed)
 
 namespace
 {
-// What a compare slot holds: the sound's settings, not oversampling or Match Loudness.
+// What a compare slot holds: the sound's settings, not oversampling, Match Loudness or Bypass.
 constexpr const char* slotParams[] = { params::inputGain, params::outputGain, params::eqLow, params::eqMid, params::eqHigh,
                                        params::eqBypass, params::character, params::characterBypass, params::limiterDrive,
                                        params::limiterBypass, params::limiterMode };

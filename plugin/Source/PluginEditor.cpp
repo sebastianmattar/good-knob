@@ -345,6 +345,28 @@ struct HeaderKey final : juce::Button
     }
 };
 
+// Bypass, the whole plugin's: a header toggle key worded like the stage bypass keys, "BYPASS"
+// off; on, ink-filled, "BYPASSED", and every leaf turns face down.
+struct BypassKey final : juce::Button
+{
+    BypassKey() : Button ("Bypass all")
+    {
+        setTitle ("Bypass all");
+        setClickingTogglesState (true);
+        setWantsKeyboardFocus (true);
+    }
+    void paintButton (Graphics& g, bool over, bool down) override
+    {
+        auto r = getLocalBounds().toFloat();
+        const bool on = getToggleState(), filled = on || down;
+        if (filled || over) { g.setColour (filled ? ink : ink.withAlpha (0.1f)); g.fillRect (r); }
+        g.setColour (ink); g.drawRect (r, 1.5f);
+        g.setColour (filled ? milk : ink); g.setFont (capsFont (13.0f));
+        g.drawText (on ? "BYPASSED" : "BYPASS", r, Justification::centred);
+        if (hasKeyboardFocus (false)) focusRing (g, r.reduced (3.5f), filled ? milk : ink);
+    }
+};
+
 // Match Loudness, a toggle key like the bypass keys: "MATCH LOUDNESS" off; on, ink-filled,
 // "MATCHED" and the correction it applies now, in mono.
 struct MatchKey final : juce::Button
@@ -534,14 +556,14 @@ public:
         addAndMakeVisible (readouts);
 
         {
-            // the header's listening group: COMPARE A | B with its copy key, then MATCH LOUDNESS
+            // the header's listening group: A | B with its copy key, then BYPASS and MATCH LOUDNESS
             const auto h = headerLayout();
             for (int i = 0; i < 2; ++i)
             {
                 const String name = i == 0 ? "A" : "B";
                 auto& b = *compare.emplace_back (std::make_unique<ModeButton> (name, i));
                 b.setTitle ("Compare " + name);
-                describe (b, "Settings " + name + ". Oversampling and Match Loudness stay as they are when you switch.");
+                describe (b, "Settings " + name + ". Oversampling, Match Loudness and Bypass stay as they are when you switch.");
                 b.setBounds (h.compareX + i * (abW - 1), headerY, abW, headerH);
                 b.setExplicitFocusOrder (order++);
                 b.onClick = [this, i] { proc.selectCompareSlot (i); syncCompare(); };
@@ -557,6 +579,13 @@ public:
             };
             addAndMakeVisible (copyKey);
             syncCompare();
+
+            describe (bypassKey, "Bypasses all of Good Knob: you hear the input, delayed by the plugin's latency so it stays in time.");
+            bypassKey.setBounds (h.bypassX, headerY, bypassW, headerH);
+            bypassKey.setExplicitFocusOrder (order++);
+            bypassKey.onClick = [this] { animate(); };
+            bypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (v, params::bypass, bypassKey);
+            addAndMakeVisible (bypassKey);
 
             describe (matchKey, "Turns the output down to the loudness of the input, so bypassing compares like with like. "
                                 "It never turns the output up.");
@@ -723,8 +752,10 @@ private:
 
     // ---- state and motion: no easing, two frames 45 ms apart ----
     bool bypassed (int st) const { for (auto& b : bypasses) if (b->stage == st) return b->b.getToggleState(); return false; }
-    int tabTarget (int s) const { return activeStage == s && ! bypassed (s) ? 2 : 0; }
-    int leafTarget (int s) const { return bypassed (s) ? 2 : 0; }
+    // face down when the stage is bypassed, or the whole plugin is: then all five leaves turn over
+    bool faceDown (int st) const { return bypassKey.getToggleState() || bypassed (st); }
+    int tabTarget (int s) const { return activeStage == s && ! faceDown (s) ? 2 : 0; }
+    int leafTarget (int s) const { return faceDown (s) ? 2 : 0; }
     bool motionPending() const
     {
         for (int s = 0; s < numStages; ++s) if (tabStep[s] != tabTarget (s) || leafStep[s] != leafTarget (s)) return true;
@@ -786,10 +817,9 @@ private:
         g.setFont (capsFont (11.0f));
         g.drawText ("SIZE", Rectangle<int> (sizeX - 68, 20, 60, 24), Justification::centredRight);
         g.drawText ("OVERSAMPLING", Rectangle<int> (oversamplingX() - 108, 20, 100, 24), Justification::centredRight);
-        g.drawText ("COMPARE", Rectangle<int> (headerLayout().compareX - 108, 20, 100, 24), Justification::centredRight);
     }
 
-    // The header: the wordmark at the left, oversampling and size at the right.
+    // The header: the wordmark at the left; A | B, Bypass, Match Loudness, oversampling and size at the right.
     static juce::Font headerTitle() { return font (Face::labelBold, 28.0f, 0.02f); }
     // The bottom-right corner: version, licence and source link, 14 px apart, ending at the
     // Out board's right edge, on a baseline in the strip below the boards.
@@ -802,17 +832,19 @@ private:
     static constexpr int sizeW = 76, sizeX = 936 - sizeW;   // the size box ends flush with the Out board
     // The header's groups, right to left from the size box: each group ends 48 px clear of the
     // next one's first mark (a caption's text or a key's edge). A caption sits 8 px before its
-    // control, and the copy key 8 px after the compare segments.
-    static constexpr int headerY = 20, headerH = 24, abW = 31, copyW = 76, matchW = 124, groupGap = 48;
+    // control; the copy key sits 8 px after the compare segments, and BYPASS 8 px before
+    // MATCH LOUDNESS. The compare segments have no caption: their copy key names them.
+    static constexpr int headerY = 20, headerH = 24, abW = 31, copyW = 76, bypassW = 76, matchW = 124, groupGap = 48;
     static int captionX (int controlX, const char* text) { return juce::roundToInt ((float) (controlX - 8) - textWidth (capsFont (11.0f), text)); }
     static int oversamplingX() { return captionX (sizeX, "SIZE") - groupGap - (2 * 38 + 1); }
-    struct HeaderLayout { int compareX, copyX, matchX; };
+    struct HeaderLayout { int compareX, copyX, bypassX, matchX; };
     static HeaderLayout headerLayout()
     {
         const int oversamplingText = captionX (oversamplingX(), "OVERSAMPLING");
         HeaderLayout h {};
         h.matchX = oversamplingText - groupGap - matchW;
-        h.copyX = h.matchX - groupGap - copyW;
+        h.bypassX = h.matchX - 8 - bypassW;
+        h.copyX = h.bypassX - groupGap - copyW;
         h.compareX = h.copyX - 8 - (2 * abW - 1);
         return h;
     }
@@ -1027,6 +1059,8 @@ private:
     std::vector<std::unique_ptr<ModeButton>> compare;
     HeaderKey copyKey { "Copy" };
     juce::uint32 copiedUntil = 0;
+    BypassKey bypassKey;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bypassAttachment;
     MatchKey matchKey;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> matchAttachment;
     TipZone readouts;

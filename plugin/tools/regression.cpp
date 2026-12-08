@@ -32,6 +32,7 @@ const std::vector<Case> cases {
     { "bypassed", { { params::eqBypass, 1.0f }, { params::characterBypass, 1.0f }, { params::limiterBypass, 1.0f } } },
     { "input-12", { { params::inputGain, 12.0f } } },
     { "match-loudness", { { params::matchLoudness, 1.0f } } },
+    { "bypass", { { params::bypass, 1.0f }, { params::character, 1.0f } } },   // the input, delayed by the latency
 };
 
 // Bass, a tone, noise from a fixed generator and a few hits, rising and falling in level.

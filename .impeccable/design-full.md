@@ -186,6 +186,16 @@ components:
     rounded: "{rounded.none}"
     width: "76px"
     height: "24px"
+  header-bypass-key:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    typography: "{typography.key}"
+    rounded: "{rounded.none}"
+    width: "76px"
+    height: "24px"
+  header-bypass-key-bypassed:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.milk}"
   match-key:
     backgroundColor: "transparent"
     textColor: "{colors.ink}"
@@ -248,7 +258,7 @@ Chalky, full-strength process hues on a warm milk paper, printed over in near-bl
 
 ### Primary
 - **Ink** (`ink`): every control, every value, every meter fill, every outline and focus ring. Knob value arcs, bypass keys, header segments and keys, the size box, peak and gain-reduction bars, the tooltip rule and text are all ink. Track and trough fills are ink at low alpha (0.14 for knob tracks, 0.1 for meter troughs, 0.12 to 0.25 for rules).
-- **Milk** (`milk`): the window ground and the text colour on any ink-filled or dark-hue surface (selected header, compare and mode segments, the bypassed key, the matched key, the Out tab, the over flag). It is also the tooltip slip's ground.
+- **Milk** (`milk`): the window ground and the text colour on any ink-filled or dark-hue surface (selected header, compare and mode segments, the bypassed keys, the matched key, the Out tab, the over flag). It is also the tooltip slip's ground.
 
 ### Secondary: the stage hues
 Each hue belongs to exactly one board and its tab.
@@ -264,7 +274,7 @@ Each hue belongs to exactly one board and its tab.
 
 ### Neutral
 - **Acetate leaves** (`leaf-oxide` through `leaf-violet`): milk with 10% of the board's hue showing through.
-- **Ink Quiet** (`ink-quiet`): secondary text off the stage boards: the version number, the licence notice and the header captions (COMPARE, OVERSAMPLING, SIZE).
+- **Ink Quiet** (`ink-quiet`): secondary text off the stage boards: the version number, the licence notice and the header captions (OVERSAMPLING, SIZE).
 - **Stage-quiet ink** (ink mixed 32% toward the board hue, no fixed token): secondary text on a stage leaf such as band frequencies, meter captions, the Out readout captions (LUFS, dBTP), channel letters and scale numbers. It holds 6.6:1 or better against every leaf.
 - **Cap White** (`cap-white`): knob caps only.
 
@@ -288,8 +298,8 @@ All six faces are embedded (OFL), so the window renders identically on macOS and
 - **Wordmark** (700, 28px, tracking 0.02em, caps): "GOOD KNOB" in the header.
 - **Tab** (700, 14px, tracking 0.06em, caps): stage tab labels.
 - **Label** (700, 12px, tracking 0.08em, caps): control captions (GAIN, AMOUNT, INPUT GAIN, LOW / MID / HIGH) and the source line.
-- **Label Small** (700, 11px, tracking 0.08em, caps): meter captions, channel and band letters, column headers, the header captions (COMPARE, OVERSAMPLING, SIZE), the Out readout captions. Units keep their case (dBTP).
-- **Key** (700, 13px, tracking 0.08em, caps): bypass keys, mode and compare segments, the copy and match keys. On the matched key the correction beside MATCHED is mono 700 at 12px, on the same baseline as the caps.
+- **Label Small** (700, 11px, tracking 0.08em, caps): meter captions, channel and band letters, column headers, the header captions (OVERSAMPLING, SIZE), the Out readout captions. Units keep their case (dBTP).
+- **Key** (700, 13px, tracking 0.08em, caps): bypass keys (the stages' and the header's), mode and compare segments, the copy and match keys. On the matched key the correction beside MATCHED is mono 700 at 12px, on the same baseline as the caps.
 - **Tip** (500, 14px, no tracking, sentence case): tooltip sentences, the window's only prose.
 - **Value Hero** (mono 700, 22px): the Character amount, the one oversized value.
 - **Value** (mono 700, 14 to 16px): knob values; 15px for gains, 14px for EQ, 16px for limiter drive.
@@ -306,7 +316,7 @@ All six faces are embedded (OFL), so the window renders identically on macOS and
 
 A fixed 960 x 600 canvas at 8:5, scaled as a whole between 75% and 200% (a size menu with presets 75 / 100 / 150 / 200, plus a free corner resize locked to the aspect ratio). Nothing reflows; the window is one composition.
 
-- **Header** (0 to 60px; controls at y 20, 24px tall): wordmark at the 24px gutter; at the right, four groups: COMPARE A | B with COPY TO B, then MATCH LOUDNESS, then OVERSAMPLING 1× | 2×, then SIZE and its box, which ends flush with the Out board's right edge. The groups are placed right to left from the size box, each ending 48px clear of the next group's first mark (a caption's measured text or a key's edge). A caption (label small, Ink Quiet) sits 8px before its control; the copy key sits 8px after the compare segments. One 48px rhythm across the header; since 2026-12-08 the oversampling segments are placed from the SIZE caption's measured width rather than a fixed 24px from its label box.
+- **Header** (0 to 60px; controls at y 20, 24px tall): wordmark at the 24px gutter; at the right, four groups: A | B with COPY TO B, then BYPASS with MATCH LOUDNESS, then OVERSAMPLING 1× | 2×, then SIZE and its box, which ends flush with the Out board's right edge. The groups are placed right to left from the size box, each ending 48px clear of the next group's first mark (a caption's measured text or a key's edge). A caption (label small, Ink Quiet) sits 8px before its control; the copy key sits 8px after the compare segments, and BYPASS 8px before MATCH LOUDNESS, the pair you compare with. Since 2026-12-08 (the BYPASS key) the compare segments have no caption: the header had no room for one more key and the COMPARE caption, and the copy key beside them names the pair; their tooltips and accessible titles say "Compare A / B". One 48px rhythm across the header; since 2026-12-08 the oversampling segments are placed from the SIZE caption's measured width rather than a fixed 24px from its label box.
 - **Corner** (below the boards, baseline 592): the version and the licence notice (AGPL-3.0), both mono in Ink Quiet, and the SOURCE CODE link, 14px apart, ending flush with the Out board's right edge, clear of the resize corner.
 - **Tab rail** (above the boards, from y 60): five stage tabs, stepped up toward Character (28 / 32 / 38 / 32 / 28px tall). Ink arrows (1.5px, 7px heads) run from each tab's shoulder to the next board, 12px above the board tops.
 - **Boards** (y 98 to 576): widths 118 / 196 / 260 / 196 / 118 with 6px gaps inside the 24px gutter. Character is the widest board and carries the largest knob (116px). Leaves inset 10px from their board.
@@ -367,12 +377,18 @@ Everything is rectangular with square corners: boards, leaves, bypass keys, head
 - The same segment component draws the compare segments and the Limiter's mode segments; only the label face and width change.
 
 ### Compare Segments and Copy Key
-- **Use:** two complete settings, A and B, in the header's first group. Switching leaves Oversampling and Match Loudness as they are.
-- **Segments:** COMPARE caption, then two abutting 31 x 24px segments (A | B) in key type caps, the same component and states as the mode segments.
+- **Use:** two complete settings, A and B, in the header's first group. Switching leaves Oversampling, Match Loudness and Bypass as they are.
+- **Segments:** two abutting 31 x 24px segments (A | B) in key type caps, the same component and states as the mode segments. No caption (since 2026-12-08): the copy key names them.
 - **Copy key:** 8px after the segments, a 76 x 24px ink-outlined key in key type. It reads COPY TO B, or COPY TO A when B is selected, and COPIED for 1.2s after a click. **Hover:** ink at 10%. **Pressed:** ink fill, milk label. **Focus:** inner ring.
 
+### Header Bypass Key
+- **Use:** the whole plugin's bypass, the host's bypass parameter. It sits 8px before the match key, the two forming the header's second group: bypass to compare, Match Loudness to compare at equal loudness.
+- **Off:** a 76 x 24px ink-outlined key reading BYPASS in key type, worded like the stage bypass keys. **Hover:** ink at 10%, as the other header keys (the stage keys thicken their outline instead).
+- **Bypassed:** ink fill, "BYPASSED" in milk. **Pressed:** ink fill. **Focus:** inner ring, milk when filled.
+- While the whole plugin is bypassed, every leaf, In and Out included, lies face down, flipping in the same two frames as a stage bypass: the window's one sign for "not heard", now across the chain, rather than a new grey state. The stage bypass keys stay crisp and keep their own BYPASS / BYPASSED, so each stage's own setting still shows. The gain-reduction meters rest, and the Out meters and readouts show the input, because they measure what leaves the plugin.
+
 ### Match Key
-- **Use:** Match Loudness, a toggle in its own header group. It turns the output down to the input's loudness; it never turns it up.
+- **Use:** Match Loudness, a toggle in the header's second group, after BYPASS. It turns the output down to the input's loudness; it never turns it up.
 - **Off:** a 124 x 24px ink-outlined key reading MATCH LOUDNESS in key type. **Hover:** ink at 10%.
 - **On:** ink fill; "MATCHED" in key type and the correction applied now in mono 700 at 12px (true minus, e.g. "−6.7 dB"), 6px apart, centred together on one baseline. It mirrors the bypass keys' BYPASS / BYPASSED. **Focus:** inner ring, milk when filled.
 

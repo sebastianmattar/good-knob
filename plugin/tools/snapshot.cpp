@@ -185,6 +185,21 @@ int main (int argc, char** argv)
         setParam (proc, params::matchLoudness, 0.0f);
     }
 
+    // The whole plugin bypassed from the header key, with its tooltip: the key reads BYPASSED,
+    // every leaf lies face down and the gain-reduction meters rest.
+    if (auto* b = dynamic_cast<juce::Button*> (findByTitle (content, "Bypass all")))
+    {
+        setParam (proc, params::bypass, 1.0f);
+        Feed off = feed; off.gr[0] = off.gr[1] = off.gr[2] = 0.0f; off.lim = 0.0f;   // as the processor reports them while bypassed
+        pump (proc, off, 1500);   // the held readings fall away
+        std::cout << "bypass " << (b->getToggleState() ? "on" : "off") << "\n";
+        showTip (content, "Bypass all");
+        save (*ed, dir.getChildFile ("bypass-all-tip-2x.png"), 2.0f);
+        hideTips (content);
+        setParam (proc, params::bypass, 0.0f);
+        pump (proc, feed, 400);
+    }
+
     // The copy key just clicked ("COPIED"), holding keyboard focus.
     if (auto* c = dynamic_cast<juce::Button*> (findByTitle (content, "Copy to A")))
     {

@@ -24,9 +24,10 @@ or copied; the name, UI and code are our own.
 | Limiter Mode | Fitted, Clean | Fitted |
 | Oversampling (Character) | 1×, 2× | 1× |
 | Match Loudness | Off, On | Off |
+| Bypass (the whole plugin) | Off, On | Off |
 
 EQ, Character and Limiter each have their own bypass. Limiter Mode is the FITTED | CLEAN
-switch on the Limiter board. Oversampling, Match Loudness and Compare A | B are in the header. In your DAW's automation lanes, Character shows as 0–1
+switch on the Limiter board. Compare A | B, Bypass, Match Loudness and Oversampling are in the header. In your DAW's automation lanes, Character shows as 0–1
 (0.5 = 100 %).
 
 ## Using Good Knob
@@ -86,7 +87,7 @@ above 19 kHz (−0.6 dB at 20 kHz). Switching it fades the sound out and back in
 and makes your DAW re-align, so set it before you play. 1× is the fitted sound.
 
 **Match Loudness** (in the header) turns the output down to the loudness of the input, so
-that switching Good Knob in and out with your DAW's bypass compares the processing, not the
+that switching Good Knob in and out with its BYPASS key compares the processing, not the
 level. Both are measured as short-term loudness (ITU-R BS.1770, over the last 3 seconds), and
 the output follows the difference over about a second; through silence it holds. It only turns
 down, by up to 24 dB, and its key shows how much. It also applies to what you render, so switch
@@ -94,16 +95,21 @@ it off for the final mix.
 
 **Compare A | B** (in the header) holds two sets of settings. Click A or B to switch between
 them; COPY TO B (or A) copies the current set over the other. The first time you switch, the
-other set starts as a copy of this one. Oversampling and Match Loudness belong to neither set,
-and both sets are saved with your project.
+other set starts as a copy of this one. Oversampling, Match Loudness and Bypass belong to
+neither set, and both sets are saved with your project.
 
 **The Out board's readouts** show the output's short-term loudness in LUFS (over the last
 3 seconds) and its highest true peak in dBTP since you last clicked them. The true peak turns
-red above 0 dBTP.
+red above 0 dBTP. The Out meters measure what leaves Good Knob, so while it is bypassed they
+show the input: bypass to read the input's loudness, then switch back to compare.
 
-**Bypassing** a stage, or bypassing the whole plugin from your DAW, crossfades over 20 ms, so it
-doesn't click, and the DAW bypass keeps the plugin's delay, so nothing shifts in time. Bypassed
-stages keep running in the background, so CPU use doesn't drop.
+**Bypassing** a stage, or the whole plugin with the BYPASS key in the header, crossfades over
+20 ms, so it doesn't click, and the whole-plugin bypass keeps the plugin's delay, so nothing
+shifts in time. In VST3 and AU hosts the key is the same switch as your DAW's bypass for the
+plugin, so the two stay in step; in CLAP hosts the DAW's bypass is its own. While Good Knob is
+bypassed, every board's leaf turns face down, as a bypassed stage's does, and the
+gain-reduction meters rest. Bypassed stages keep running in the background, so CPU
+use doesn't drop.
 
 **Latency** is about 4.5 ms (214 samples at 48 kHz, 245 with Oversampling 2×), slightly less at
 higher sample rates; DAWs compensate for it automatically. The whole chain uses about 1.5 % of
@@ -247,7 +253,7 @@ The builds land in `plugin/build/GoodKnob_artefacts/Release/`: `VST3/Good Knob.v
 `Standalone/`. On macOS, add `-DGOODKNOB_COPY_AFTER_BUILD=ON` to the first command to copy the
 plugins into `~/Library/Audio/Plug-Ins`.
 
-**The regression test** renders a fixed test signal through Good Knob at nine settings and
+**The regression test** renders a fixed test signal through Good Knob at ten settings and
 compares each output with the one stored in `plugin/tests/golden/`. It fails when any output
 differs by more than −100 dB (different compilers and systems differ by about −140 dB). It
 also checks that both Compare A | B sets survive saving and loading a project:

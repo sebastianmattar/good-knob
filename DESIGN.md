@@ -186,6 +186,16 @@ components:
     rounded: "{rounded.none}"
     width: "76px"
     height: "24px"
+  header-bypass-key:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    typography: "{typography.key}"
+    rounded: "{rounded.none}"
+    width: "76px"
+    height: "24px"
+  header-bypass-key-bypassed:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.milk}"
   match-key:
     backgroundColor: "transparent"
     textColor: "{colors.ink}"

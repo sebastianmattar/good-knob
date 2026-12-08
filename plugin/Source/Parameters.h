@@ -23,6 +23,8 @@ inline constexpr auto limiterMode = "limiter_mode";
 inline constexpr auto oversampling = "oversampling";
 // Ours: turns the output down to the input's loudness, for comparing with the bypass by ear
 inline constexpr auto matchLoudness = "match_loudness";
+// Ours: the whole plugin's bypass (the input, delayed by the latency). Hosts use it as theirs.
+inline constexpr auto bypass = "bypass";
 
 juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 } // namespace params

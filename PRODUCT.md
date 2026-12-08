@@ -55,6 +55,7 @@ Public material never names the reference plugin (decided 2026-12-07). The posit
 | Limiter Mode | Fitted / Clean | Fitted |
 | Oversampling | 1x / 2x | 1x |
 | Match Loudness | on/off | off |
+| Bypass | on/off | off |
 
 Host-facing values are formatted to three decimals with no unit label, which the measurement harness depends on. The plugin window may show units itself.
 
@@ -62,7 +63,9 @@ Host-facing values are formatted to three decimals with no unit label, which the
 
 **Match Loudness** (added 2026-12-08) is Good Knob's own: it turns the output down by the difference between the input's and the output's short-term loudness (BS.1770, 3 s), never up, by at most 24 dB, gliding over about 1 s and held through silence, so the DAW bypass compares at equal loudness. The window shows it as a toggle key in the header, with the correction in mono when on. The Out board also shows the output's short-term LUFS and its highest true peak (dBTP) since the readouts were last clicked.
 
-**Compare A | B** (added 2026-12-08) is not a parameter: two stored sets of the sound's settings (everything but Oversampling and Match Loudness), switched in the header and saved in the plugin state. A switch moves the parameters as gestures, so the host sees it like a change of the controls.
+**Bypass** (added 2026-12-08) is the whole plugin's bypass, a parameter the plugin reports as its bypass parameter, so VST3 and AU hosts switch it with their own bypass (the CLAP wrapper doesn't flag it, so there the host's bypass stays separate). It crossfades over 20 ms to the input delayed by the latency, like the stage bypasses. The window shows it as a BYPASS key in the header, left of Match Loudness; while it is on, every leaf lies face down, as a bypassed stage's does. The Out meters and readouts measure the plugin's output after the bypass, so while bypassed they show the input; the gain-reduction meters rest.
+
+**Compare A | B** (added 2026-12-08) is not a parameter: two stored sets of the sound's settings (everything but Oversampling, Match Loudness and Bypass), switched in the header and saved in the plugin state. A switch moves the parameters as gestures, so the host sees it like a change of the controls.
 
 **Limiter Mode** (added 2026-12-08) is Good Knob's own, not the reference's: Fitted is the measured limiter, Clean an own design for mastering (steady gain on bass, no tail after a single hit, true peaks ≤ −0.1 dBTP on a BS.1770-4 meter). The window shows it as two mode segments, FITTED | CLEAN, on the Limiter board (DESIGN.md, Mode Segments).
 

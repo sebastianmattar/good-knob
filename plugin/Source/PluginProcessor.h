@@ -11,8 +11,9 @@
 #include "dsp/ThreeBandEq.h"
 
 // Signal flow: input gain -> EQ -> Character -> Limiter -> output gain -> Match Loudness.
-// Every stage's bypass, and the host's, crossfades over 20 ms to that stage's input delayed by
-// its latency. The limiter has two modes, the fitted one and Clean, both delayed to the longer
+// Every stage's bypass, and the whole plugin's (the Bypass parameter, which hosts use as their
+// bypass), crossfades over 20 ms to that stage's input delayed by its latency. The Out meters
+// measure what leaves the plugin, so while it is bypassed they show the input. The limiter has two modes, the fitted one and Clean, both delayed to the longer
 // latency. Only the selected one runs; on a switch the other starts fresh, runs until its
 // output is valid, and then the two crossfade, so switching doesn't click and the latency
 // doesn't change.
@@ -26,7 +27,10 @@ public:
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using AudioProcessor::processBlock;
-    // the host's bypass: the input delayed by the latency, crossfaded like the stage bypasses
+    // the whole plugin's bypass: the input delayed by the latency, crossfaded like the stage
+    // bypasses. Hosts switch the parameter; a host that bypasses by calling
+    // processBlockBypassed instead gets the same.
+    juce::AudioProcessorParameter* getBypassParameter() const override { return bypassParameter; }
     void processBlockBypassed (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using AudioProcessor::processBlockBypassed;
     // a host's transport reset: the DSP state is cleared at the start of the next block
@@ -92,8 +96,10 @@ private:
     std::atomic<float>* limiterMode = param (params::limiterMode);
     std::atomic<float>* oversampling = param (params::oversampling);
     std::atomic<float>* matchLoudness = param (params::matchLoudness);
+    std::atomic<float>* bypass = param (params::bypass);
+    juce::AudioProcessorParameter* bypassParameter = apvts.getParameter (params::bypass);
 
-    void process (juce::AudioBuffer<float>& buffer, bool hostBypassed);
+    void process (juce::AudioBuffer<float>& buffer, bool hostBypassed);   // hostBypassed: from processBlockBypassed
     void processChunk (float* left, float* right, int n);
     void applyMatch (float* left, float* right, const float* dryLeft, const float* dryRight, int n);
     void applyGain (juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative>& smoothed, float db, float* left, float* right, int n);
@@ -103,7 +109,7 @@ private:
     juce::AudioBuffer<float> scratch { 6, chunkSize }; // EQ dry L/R, host-bypass dry L/R, Clean limiter L/R
 
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative> inGain { 1.0f }, outGain { 1.0f };
-    BypassFade eqFade, hostFade;
+    BypassFade eqFade, hostFade;   // hostFade: the whole plugin's bypass
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::None> hostDelay;
     std::atomic<bool> resetPending { false };
     bool firstBlock = true;
@@ -122,7 +128,7 @@ private:
     int heardMode = 0, pendingMode = -1;   // 0 = Fitted, 1 = Clean; pending = warming up or fading in
     int warmLeft = 0, warmExtra = 2400;    // samples until the pending mode's output is valid
 
-    // Match Loudness: the input (as the host bypass would play it) and the output are measured
+    // Match Loudness: the input (as the bypass plays it) and the output are measured
     // alike; the output is turned down by the difference, never up, gliding over about a second.
     // The switch itself crossfades in 20 ms, so on/off compares at once.
     bs1770::ShortTermLoudness dryLoudness, wetLoudness, outLoudness;   // input, output before and after the match
