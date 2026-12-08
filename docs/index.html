@@ -6,7 +6,7 @@
 <title>Good Knob · a free mix-bus processor, fitted by measurement</title>
 <meta name="description" content="Good Knob is a free, open-source mix-bus processor for macOS and Windows: three-band EQ, three-band mid/side compression with saturation, and a true-peak limiter, each fitted to a commercial processor by measurement.">
 <meta property="og:title" content="Good Knob">
-<meta property="og:description" content="A free, open-source mix-bus processor, fitted by measurement. VST3 · AU · macOS · Windows.">
+<meta property="og:description" content="A free, open-source mix-bus processor, fitted by measurement. VST3 · AU · CLAP · macOS · Windows · Linux.">
 <meta property="og:image" content="https://sebastianmattar.github.io/good-knob/social-preview.png">
 <meta property="og:url" content="https://sebastianmattar.github.io/good-knob/">
 <meta name="twitter:card" content="summary_large_image">
@@ -101,13 +101,13 @@ footer { margin-top: 64px; padding-top: 14px; border-top: 1.5px solid var(--ink)
   <aside class="spec">
     <div class="spec-inner">
       <h1>GOOD KNOB</h1>
-      <p class="meta">DATASHEET · v0.1.1 · AGPL-3.0</p>
+      <p class="meta">DATASHEET · v0.2.0 · AGPL-3.0</p>
       <p class="lede">A free mix-bus processor whose sound is fitted, stage by stage, to a commercial one by measurement alone: test signals in, outputs compared, nothing copied.</p>
       <div class="actions">
-        <a class="btn" href="https://github.com/sebastianmattar/good-knob/releases/latest">DOWNLOAD v0.1.1</a>
+        <a class="btn" href="https://github.com/sebastianmattar/good-knob/releases/latest">DOWNLOAD v0.2.0</a>
         <a class="btn2" href="https://github.com/sebastianmattar/good-knob">SOURCE</a>
       </div>
-      <p class="fine">macOS: VST3, AU, app (Apple Silicon and Intel)<br>Windows: VST3, app · Not notarized: see <a href="#installing">Installing</a></p>
+      <p class="fine">macOS: VST3, AU, CLAP, app (Apple Silicon and Intel)<br>Windows: VST3, CLAP, app<br>Linux: VST3, CLAP, app (x86-64) · Not notarized: see <a href="#installing">Installing</a></p>
 
       <h2>CONTROLS</h2>
       <table>
@@ -117,6 +117,9 @@ footer { margin-top: 64px; padding-top: 14px; border-top: 1.5px solid var(--ink)
         <tr><td>Limiter input gain</td><td class="v">0–12 dB</td></tr>
         <tr><td>Limiter mode</td><td class="v">Fitted / Clean</td></tr>
         <tr><td>Oversampling (Character)</td><td class="v">1× / 2×</td></tr>
+        <tr><td>Match loudness</td><td class="v">down to −24 dB</td></tr>
+        <tr><td>Compare</td><td class="v">A / B</td></tr>
+        <tr><td>Output meters</td><td class="v">LUFS, dBTP</td></tr>
       </table>
 
       <h2>PERFORMANCE</h2>
@@ -125,7 +128,7 @@ footer { margin-top: 64px; padding-top: 14px; border-top: 1.5px solid var(--ink)
         <tr><td>with Oversampling 2×</td><td class="v">245 samples</td></tr>
         <tr><td>CPU, one Apple M1 Pro core</td><td class="v">1.5 %</td></tr>
         <tr><td>Sample rates</td><td class="v">44.1–384 kHz</td></tr>
-        <tr><td>Formats</td><td class="v">VST3, AU, app</td></tr>
+        <tr><td>Formats</td><td class="v">VST3, AU, CLAP, app</td></tr>
       </table>
     </div>
   </aside>
@@ -133,7 +136,7 @@ footer { margin-top: 64px; padding-top: 14px; border-top: 1.5px solid var(--ink)
   <main class="body">
     <figure>
       <figcaption>FIG. 1 — THE WINDOW: THE WHOLE CHAIN AT ONCE</figcaption>
-      <img class="window" src="window.png" width="1920" height="1200" alt="Good Knob's window: five coloured boards in a row for In, EQ, Character, Limiter and Out, with their knobs, level and gain-reduction meters, the limiter's Fitted and Clean switch, and a bypass key on each stage">
+      <img class="window" src="window.png" width="1920" height="1200" alt="Good Knob's window: five coloured boards in a row for In, EQ, Character, Limiter and Out, with their knobs, level and gain-reduction meters, the limiter's Fitted and Clean switch, the output's loudness and true peak, and a bypass key on each stage, under a header with Compare A and B, Bypass and Match Loudness">
     </figure>
 
     <h2>NULL DEPTH AGAINST THE REFERENCE RENDERS</h2>
@@ -150,7 +153,7 @@ footer { margin-top: 64px; padding-top: 14px; border-top: 1.5px solid var(--ink)
         <figcaption>FIG. 2 — THE SIGNAL CHAIN</figcaption>
         <picture><source media="(max-width: 640px)" srcset="diagrams/chain-narrow.png" width="960" height="1240"><img src="diagrams/chain.png" width="1920" height="320" alt="The signal chain: Input Gain, then the three-band EQ, Character, the Limiter (Fitted or Clean) and Output Gain"></picture>
       </figure>
-      <p class="text">Put Good Knob last on your mix bus or master. Input Gain sets how hard the signal hits Character and the limiter; Output Gain only changes the level that comes out. The EQ comes first, so a boost also drives that band of Character harder. Every stage has its own bypass, and bypassing crossfades over 20 ms, so it never clicks. Latency is 214 samples at 48 kHz, or 245 with Oversampling 2×; DAWs compensate for it automatically.</p>
+      <p class="text">Put Good Knob last on your mix bus or master. Input Gain sets how hard the signal hits Character and the limiter; Output Gain only changes the level that comes out. The EQ comes first, so a boost also drives that band of Character harder. Every stage has its own bypass, and the header has one for the whole plugin; bypassing crossfades over 20 ms, so it never clicks. Latency is 214 samples at 48 kHz, or 245 with Oversampling 2×; DAWs compensate for it automatically.</p>
     </section>
 
     <section>
@@ -164,7 +167,7 @@ footer { margin-top: 64px; padding-top: 14px; border-top: 1.5px solid var(--ink)
         <figcaption>FIG. 4 — WHAT THE AMOUNT SETS, PER BAND</figcaption>
         <picture><source media="(max-width: 640px)" srcset="diagrams/character-knob-narrow.png" width="960" height="2300"><img src="diagrams/character-knob.png" width="1920" height="1120" alt="What the Character amount sets in each band, from 0 to 200 %: makeup gain, how much of the compression curve applies, the saturation mix and the side width"></picture>
       </figure>
-      <p class="text">At 0 % there is no compression and no saturation, flat within 0.1 dB. Up to 100 % compression and saturation fade in together; from 100 to 200 % the compression grows to its full strength. Character also turns quiet material up, by up to +6.1 dB in the mids at 200 %, so compare settings at matched loudness. With Oversampling 2× the saturators run at twice the sample rate, which matters mostly at 44.1 kHz.</p>
+      <p class="text">At 0 % there is no compression and no saturation, flat within 0.1 dB. Up to 100 % compression and saturation fade in together; from 100 to 200 % the compression grows to its full strength. Character also turns quiet material up, by up to +6.1 dB in the mids at 200 %, so compare settings at matched loudness: Match Loudness, in the header, does that for you. With Oversampling 2× the saturators run at twice the sample rate, which matters mostly at 44.1 kHz.</p>
     </section>
 
     <section>
@@ -180,12 +183,14 @@ footer { margin-top: 64px; padding-top: 14px; border-top: 1.5px solid var(--ink)
       <h2>INSTALLING</h2>
       <p class="text">Download the zip for your system from the <a href="https://github.com/sebastianmattar/good-knob/releases/latest">latest release</a> and unzip it.</p>
       <p class="text"><strong>macOS.</strong> The builds are signed ad hoc but not notarized by Apple, so macOS blocks them until you clear the flag it puts on downloaded files. In Terminal, from the unzipped folder:</p>
-      <pre>mkdir -p ~/Library/Audio/Plug-Ins/VST3 ~/Library/Audio/Plug-Ins/Components
+      <pre>mkdir -p ~/Library/Audio/Plug-Ins/VST3 ~/Library/Audio/Plug-Ins/Components ~/Library/Audio/Plug-Ins/CLAP
 cp -R "Good Knob.vst3" ~/Library/Audio/Plug-Ins/VST3/
 cp -R "Good Knob.component" ~/Library/Audio/Plug-Ins/Components/
-xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"Good Knob.vst3" ~/Library/Audio/Plug-Ins/Components/"Good Knob.component"</pre>
+cp -R "Good Knob.clap" ~/Library/Audio/Plug-Ins/CLAP/
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"Good Knob.vst3" ~/Library/Audio/Plug-Ins/Components/"Good Knob.component" ~/Library/Audio/Plug-Ins/CLAP/"Good Knob.clap"</pre>
       <p class="text">Then restart your DAW, or rescan its plugins. If Logic doesn't list the AU, run <code>killall -9 AudioComponentRegistrar</code> and open Logic again. For the Standalone app, move <code>Good Knob.app</code> to Applications and run <code>xattr -dr com.apple.quarantine "/Applications/Good Knob.app"</code>.</p>
-      <p class="text"><strong>Windows.</strong> Copy the <code>Good Knob.vst3</code> folder into <code>C:\Program Files\Common Files\VST3</code>. The builds are unsigned, so Windows may warn before running the Standalone app.</p>
+      <p class="text"><strong>Windows.</strong> Copy the <code>Good Knob.vst3</code> folder into <code>C:\Program Files\Common Files\VST3</code>, and <code>Good Knob.clap</code> into <code>C:\Program Files\Common Files\CLAP</code>. The builds are unsigned, so Windows may warn before running the Standalone app.</p>
+      <p class="text"><strong>Linux.</strong> Copy the <code>Good Knob.vst3</code> folder into <code>~/.vst3</code> and <code>Good Knob.clap</code> into <code>~/.clap</code> (create them if they don't exist). The builds are for x86-64, made on Ubuntu 22.04.</p>
     </section>
 
     <section>

@@ -191,11 +191,12 @@ The Clean limiter mode is our own design, so it has no null depth.
 
 ## Status
 
-Version 0.1.1, still in development. Download it from the
+Version 0.2.0, still in development. Download it from the
 [Releases page](https://github.com/sebastianmattar/good-knob/releases), or build from source.
 What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 The plugin window (above) shows the whole chain at once: a board per stage with its controls,
-level and gain-reduction meters, and the Limiter Mode switch. It scales from 75 to 200 %, and
+level and gain-reduction meters, and the Limiter Mode switch, under a header with Compare A | B,
+Bypass, Match Loudness and Oversampling. It scales from 75 to 200 %, and
 every control explains itself in a tooltip.
 The build workflow (`.github/workflows/build.yml`) builds macOS, Windows and Linux on every
 push and checks each build with pluginval at strictness 10, clap-validator, a regression test
@@ -206,8 +207,7 @@ DAWs; the Windows and Linux builds, and the CLAP builds, haven't been tried in o
 
 Each release on the [Releases page](https://github.com/sebastianmattar/good-knob/releases) has
 a zip for macOS (VST3, AU, CLAP and Standalone, for Apple Silicon and Intel), one for Windows
-and one for Linux (VST3, CLAP and Standalone). Version 0.1.1 has no CLAP or Linux builds yet;
-they come with the next release, and until then you can build them from source.
+and one for Linux (VST3, CLAP and Standalone). CLAP and Linux builds start with version 0.2.0.
 
 **macOS.** The builds are signed ad hoc but not notarized by Apple, so macOS blocks them until
 you clear the flag it puts on downloaded files. Unzip, then in Terminal, from the unzipped folder:
