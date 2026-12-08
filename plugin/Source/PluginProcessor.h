@@ -43,7 +43,7 @@ public:
     // Written by the audio thread, read and reset by the editor's timer.
     struct Meters
     {
-        std::atomic<float> inPeak { 0.0f }, outPeak { 0.0f };         // linear, block peak since last read
+        std::atomic<float> inPeak[2] { 0.0f, 0.0f }, outPeak[2] { 0.0f, 0.0f }; // linear, L/R sample peak since last read
         std::atomic<float> grLow { 0.0f }, grMid { 0.0f }, grHigh { 0.0f }, grLimiter { 0.0f }; // dB, >= 0
     } meters;
 

@@ -52,12 +52,11 @@ void GoodKnobProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
 
     applyGain (inGain, inputGain->load());
 
-    auto peakOf = [&] { return juce::jmax (juce::FloatVectorOperations::findMaximum (left, n),
-                                           juce::FloatVectorOperations::findMaximum (right, n),
-                                           -juce::FloatVectorOperations::findMinimum (left, n),
-                                           -juce::FloatVectorOperations::findMinimum (right, n)); };
+    auto peakOf = [n] (const float* x) { const auto r = juce::FloatVectorOperations::findMinAndMax (x, n);
+                                         return juce::jmax (r.getEnd(), -r.getStart()); };
     auto raise = [] (std::atomic<float>& a, float v) { if (v > a.load (std::memory_order_relaxed)) a.store (v, std::memory_order_relaxed); };
-    raise (meters.inPeak, peakOf());
+    raise (meters.inPeak[0], peakOf (left));
+    raise (meters.inPeak[1], peakOf (right));
 
     if (eqBypass->load() < 0.5f)
         eq.process (left, right, n, eqLow->load(), eqMid->load(), eqHigh->load());
@@ -67,7 +66,8 @@ void GoodKnobProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
 
     applyGain (outGain, outputGain->load());
 
-    raise (meters.outPeak, peakOf());
+    raise (meters.outPeak[0], peakOf (left));
+    raise (meters.outPeak[1], peakOf (right));
     const auto gr = characterStage.gainReductionDb();
     meters.grLow.store (characterBypass->load() >= 0.5f ? 0.0f : gr[0], std::memory_order_relaxed);
     meters.grMid.store (characterBypass->load() >= 0.5f ? 0.0f : gr[1], std::memory_order_relaxed);

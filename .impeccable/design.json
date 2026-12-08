@@ -1,0 +1,514 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T12:00:00Z",
+  "title": "Design System: Good Knob",
+  "extensions": {
+    "colorMeta": {
+      "milk": {
+        "role": "neutral",
+        "displayName": "Milk",
+        "canonical": "oklch(94.0% 0.011 89.7)",
+        "tonalRamp": [
+          "#121210",
+          "#2f2e2a",
+          "#4f4d46",
+          "#716e67",
+          "#95928b",
+          "#b9b7b2",
+          "#d8d7d4",
+          "#efeeed"
+        ]
+      },
+      "ink": {
+        "role": "primary",
+        "displayName": "Ink",
+        "canonical": "oklch(20.5% 0.006 271.1)",
+        "tonalRamp": [
+          "#111212",
+          "#2d2e30",
+          "#4c4d50",
+          "#6d6e72",
+          "#919296",
+          "#b6b7ba",
+          "#d7d7d9",
+          "#eeeeef"
+        ]
+      },
+      "ink-quiet": {
+        "role": "neutral",
+        "displayName": "Ink Quiet",
+        "canonical": "oklch(45.1% 0.016 82.4)",
+        "tonalRamp": [
+          "#13110f",
+          "#302d28",
+          "#514c44",
+          "#736e65",
+          "#979188",
+          "#bbb7b0",
+          "#d9d7d3",
+          "#efeeec"
+        ]
+      },
+      "cap-white": {
+        "role": "neutral",
+        "displayName": "Cap White",
+        "canonical": "oklch(100% 0 0)",
+        "tonalRamp": [
+          "#1a1a1a",
+          "#333333",
+          "#555555",
+          "#777777",
+          "#999999",
+          "#bbbbbb",
+          "#dddddd",
+          "#ffffff"
+        ]
+      },
+      "vermilion": {
+        "role": "tertiary",
+        "displayName": "Vermilion (overs only)",
+        "canonical": "oklch(53.4% 0.188 31.5)",
+        "tonalRamp": [
+          "#250502",
+          "#580d03",
+          "#8f1703",
+          "#c9260a",
+          "#f4543a",
+          "#fe9784",
+          "#ffc9be",
+          "#fee9e5"
+        ]
+      },
+      "oxide-orange": {
+        "role": "secondary",
+        "displayName": "Oxide Orange (In)",
+        "canonical": "oklch(66.9% 0.162 47.9)",
+        "tonalRamp": [
+          "#210a01",
+          "#4d1e00",
+          "#7b3606",
+          "#ad4f10",
+          "#df6d26",
+          "#f2a177",
+          "#fcccb3",
+          "#ffeadf"
+        ]
+      },
+      "chrome-yellow": {
+        "role": "secondary",
+        "displayName": "Chrome Yellow (EQ)",
+        "canonical": "oklch(83.2% 0.157 89.7)",
+        "tonalRamp": [
+          "#181100",
+          "#392c02",
+          "#5f4a00",
+          "#886b04",
+          "#b18e1e",
+          "#d2b462",
+          "#e8d6a9",
+          "#f6eed8"
+        ]
+      },
+      "grass": {
+        "role": "secondary",
+        "displayName": "Grass (Character)",
+        "canonical": "oklch(61.1% 0.141 141.8)",
+        "tonalRamp": [
+          "#071605",
+          "#0c3808",
+          "#0d5e04",
+          "#36822e",
+          "#5ba753",
+          "#94c78e",
+          "#c3e1bf",
+          "#e5f4e3"
+        ]
+      },
+      "teal": {
+        "role": "secondary",
+        "displayName": "Teal (Limiter)",
+        "canonical": "oklch(61.6% 0.101 197.4)",
+        "tonalRamp": [
+          "#011516",
+          "#003537",
+          "#0a585a",
+          "#167e80",
+          "#2fa5a8",
+          "#81c5c7",
+          "#bae0e1",
+          "#e0f3f3"
+        ]
+      },
+      "ultramarine": {
+        "role": "secondary",
+        "displayName": "Ultramarine (Out)",
+        "canonical": "oklch(45.2% 0.166 266.1)",
+        "tonalRamp": [
+          "#081026",
+          "#152861",
+          "#2342a3",
+          "#4166ce",
+          "#628cf7",
+          "#98b6fc",
+          "#c6d7fe",
+          "#e7effe"
+        ]
+      },
+      "violet": {
+        "role": "secondary",
+        "displayName": "Violet (Measured)",
+        "canonical": "oklch(50.2% 0.215 284.9)",
+        "tonalRamp": [
+          "#100c2b",
+          "#2b196d",
+          "#4b25b7",
+          "#694ee3",
+          "#897cfd",
+          "#b0adfb",
+          "#d3d3fe",
+          "#ecedfe"
+        ]
+      },
+      "leaf-oxide": {
+        "role": "neutral",
+        "displayName": "Acetate leaf on Oxide Orange (In)",
+        "derivation": "milk mixed 10% toward oxide-orange"
+      },
+      "leaf-chrome": {
+        "role": "neutral",
+        "displayName": "Acetate leaf on Chrome Yellow (EQ)",
+        "derivation": "milk mixed 10% toward chrome-yellow"
+      },
+      "leaf-grass": {
+        "role": "neutral",
+        "displayName": "Acetate leaf on Grass (Character)",
+        "derivation": "milk mixed 10% toward grass"
+      },
+      "leaf-teal": {
+        "role": "neutral",
+        "displayName": "Acetate leaf on Teal (Limiter)",
+        "derivation": "milk mixed 10% toward teal"
+      },
+      "leaf-ultramarine": {
+        "role": "neutral",
+        "displayName": "Acetate leaf on Ultramarine (Out)",
+        "derivation": "milk mixed 10% toward ultramarine"
+      },
+      "leaf-violet": {
+        "role": "neutral",
+        "displayName": "Acetate leaf on Violet (Measured panel)",
+        "derivation": "milk mixed 10% toward violet, then 40% back toward milk"
+      }
+    },
+    "typographyMeta": {
+      "wordmark": {
+        "displayName": "Wordmark",
+        "purpose": "Product name in the header, uppercase."
+      },
+      "tab": {
+        "displayName": "Tab",
+        "purpose": "Stage and Measured index tab labels, uppercase."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Control captions and the source line, uppercase."
+      },
+      "label-sm": {
+        "displayName": "Label Small",
+        "purpose": "Meter captions, channel and band letters, column headers, OPEN tag, uppercase; units keep their case."
+      },
+      "key": {
+        "displayName": "Key",
+        "purpose": "Bypass keys and ink buttons, uppercase."
+      },
+      "row-name": {
+        "displayName": "Row Name",
+        "purpose": "Stage names in the Measured table."
+      },
+      "value-hero": {
+        "displayName": "Value Hero",
+        "purpose": "The Character amount only."
+      },
+      "value": {
+        "displayName": "Value",
+        "purpose": "Knob values (14px EQ, 15px gains, 16px drive)."
+      },
+      "readout": {
+        "displayName": "Readout",
+        "purpose": "Peak and gain-reduction numbers; null depths at 13.5px."
+      },
+      "mono-small": {
+        "displayName": "Mono Small",
+        "purpose": "Version, band frequencies (11px), size segments."
+      },
+      "scale": {
+        "displayName": "Scale",
+        "purpose": "Meter scale numbers; never below 8.5 screen px."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Measured panel heading. Serif appears only in the Measured panel."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Sub-heading in the Measured panel (Still open)."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Explanatory prose in the Measured panel, max ~300px measure."
+      },
+      "body-small": {
+        "displayName": "Body Small",
+        "purpose": "Table notes, open items, licence line."
+      }
+    },
+    "derivedColors": [
+      {
+        "name": "stage-quiet",
+        "value": "ink mixed 32% toward the board hue",
+        "purpose": "Secondary text on a stage leaf; 6.6:1 or better on every leaf."
+      },
+      {
+        "name": "leaf-face-down",
+        "value": "board hue mixed 68% toward milk",
+        "purpose": "Back of a bypassed leaf."
+      },
+      {
+        "name": "leaf-edge-on",
+        "value": "board hue mixed 50% toward milk",
+        "purpose": "The mid-flip leaf edge."
+      },
+      {
+        "name": "leaf-shadow",
+        "value": "board hue at 71% brightness",
+        "examples": {
+          "oxide-orange": "#a1501e",
+          "chrome-yellow": "#ab8b24",
+          "grass": "#366d31",
+          "teal": "#106c6e",
+          "ultramarine": "#1e367e",
+          "violet": "#442e99"
+        },
+        "purpose": "Leaf edge shadow and punched-hole rim."
+      }
+    ],
+    "shadows": [
+      {
+        "name": "leaf-edge",
+        "value": "2px 2px 0 <board hue at 71% brightness>",
+        "purpose": "Only under an acetate leaf on its own board."
+      }
+    ],
+    "motion": [
+      {
+        "name": "step",
+        "value": "45ms per frame, 2 frames, no easing (steps(2, end) over 90ms on the web)",
+        "purpose": "Tab rise, leaf flip, Measured panel open/close, Measured tab rise."
+      },
+      {
+        "name": "tab-rise",
+        "value": "+3px per step, 6px total",
+        "purpose": "Active stage tab; bypassed tab drops 6px."
+      },
+      {
+        "name": "meter-refresh",
+        "value": "30Hz",
+        "purpose": "Meter and readout update rate."
+      },
+      {
+        "name": "peak-fall",
+        "value": "x0.86 per frame (about 39 dB/s)",
+        "purpose": "Level bar release."
+      },
+      {
+        "name": "peak-hold",
+        "value": "1.5s",
+        "purpose": "Peak number hold."
+      },
+      {
+        "name": "gr-release",
+        "value": "x0.9 per frame",
+        "purpose": "Gain-reduction bar release."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "base",
+        "value": "960x600 (8:5)"
+      },
+      {
+        "name": "scale-min",
+        "value": "75%"
+      },
+      {
+        "name": "scale-max",
+        "value": "200%"
+      },
+      {
+        "name": "presets",
+        "value": "75 / 100 / 150 / 200%"
+      }
+    ],
+    "fonts": {
+      "source": "plugin/Resources/fonts (SIL OFL, OFL.txt)",
+      "files": [
+        "BarlowSemiCondensed-500.ttf",
+        "BarlowSemiCondensed-700.ttf",
+        "OverpassMono-500.ttf",
+        "OverpassMono-700.ttf",
+        "Literata-400.ttf",
+        "Literata-600.ttf"
+      ],
+      "web": "Self-host the same files with @font-face; expose tokens as --gk-* custom properties on :root."
+    }
+  },
+  "components": [
+    {
+      "name": "Stage Board with Acetate Leaf",
+      "kind": "card",
+      "refersTo": "stage-board",
+      "description": "A full-strength stage board carrying a milk acetate leaf with two punched holes and one 2px hard edge shadow.",
+      "html": "<div class=\"ds-board\"><div class=\"ds-leaf\"><span class=\"ds-holes\"></span><div class=\"ds-cap\">AMOUNT</div><div class=\"ds-val\">100 %</div></div></div>",
+      "css": ".ds-board{background:var(--gk-grass, #4c9844);padding:10px;width:260px;} .ds-leaf{position:relative;background:var(--gk-leaf-grass, #dee3d3);box-shadow:2px 2px 0 #366d31;padding:30px 16px 20px;text-align:center;color:var(--gk-ink, #16171a);} .ds-holes{position:absolute;top:8.5px;left:50%;width:9px;height:9px;margin-left:-13.5px;border-radius:50%;background:var(--gk-grass, #4c9844);box-shadow:18px 0 0 var(--gk-grass, #4c9844),inset 1.75px 1.75px 0 #366d31;} .ds-cap{font:700 12px/1.15 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;letter-spacing:.08em;} .ds-val{font:700 22px/1.35 'Overpass Mono', ui-monospace, monospace;margin-top:12px;}"
+    },
+    {
+      "name": "Stage Board, Bypassed (leaf face down)",
+      "kind": "card",
+      "refersTo": "stage-board",
+      "description": "Bypass turns the leaf over: frosted hue, diagonal hatching, contents at 86% and still live.",
+      "html": "<div class=\"ds-board-b\"><div class=\"ds-leaf-b\"><div class=\"ds-cap-b\">INPUT GAIN</div><div class=\"ds-val-b\">9.0 dB</div></div></div>",
+      "css": ".ds-board-b{background:var(--gk-teal, #17979a);padding:10px;width:196px;} .ds-leaf-b{background:repeating-linear-gradient(-45deg,rgba(16,108,110,.22) 0 1px,transparent 1px 6.4px),#a6cdcb;box-shadow:2px 2px 0 #106c6e;padding:30px 16px 20px;text-align:center;color:var(--gk-ink, #16171a);} .ds-leaf-b>*{opacity:.86;} .ds-cap-b{font:700 12px/1.15 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;letter-spacing:.08em;} .ds-val-b{font:700 16px/1.45 'Overpass Mono', ui-monospace, monospace;margin-top:12px;}"
+    },
+    {
+      "name": "Stage Tab",
+      "kind": "nav",
+      "refersTo": "stage-tab",
+      "description": "Index tab with one flush edge, one sloped shoulder and 5px corners; the active stage rises 6px in two steps.",
+      "html": "<div class=\"ds-rail\"><a href=\"#\" class=\"ds-tab\">EQ</a><a href=\"#\" class=\"ds-tab ds-tab-on\">CHARACTER</a></div>",
+      "css": ".ds-rail{display:flex;align-items:flex-end;gap:6px;} .ds-tab{display:inline-flex;align-items:center;height:32px;padding:0 28px 0 12px;background:var(--gk-chrome-yellow, #f0c232);color:var(--gk-ink, #16171a);font:700 14px/1 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;letter-spacing:.06em;text-decoration:none;border-radius:5px 5px 0 0;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 100%,0 100%);} .ds-tab-on{height:44px;background:var(--gk-grass, #4c9844);} .ds-tab:hover{height:38px;} .ds-tab:focus-visible{outline:1.5px solid var(--gk-ink, #16171a);outline-offset:-5px;}"
+    },
+    {
+      "name": "Bypass Key",
+      "kind": "button",
+      "refersTo": "bypass-key",
+      "description": "Square ink-outlined toggle in the board foot; bypassed fills ink with milk text.",
+      "html": "<button class=\"ds-key\">BYPASS</button> <button class=\"ds-key ds-key-on\" aria-pressed=\"true\">BYPASSED</button>",
+      "css": ".ds-key{height:26px;min-width:150px;background:transparent;color:var(--gk-ink, #16171a);border:1.5px solid var(--gk-ink, #16171a);border-radius:0;font:700 13px/1 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;letter-spacing:.08em;cursor:pointer;} .ds-key:hover,.ds-key:active{border-width:2.25px;} .ds-key:focus-visible{outline:1.5px solid var(--gk-ink, #16171a);outline-offset:3px;} .ds-key-on{background:var(--gk-ink, #16171a);color:var(--gk-milk, #eeebe3);}"
+    },
+    {
+      "name": "Size Segments",
+      "kind": "chip",
+      "refersTo": "size-segment",
+      "description": "Four abutting ink-outlined mono segments; the selected one fills ink.",
+      "html": "<div class=\"ds-seg\"><button>75</button><button class=\"on\">100</button><button>150</button><button>200</button></div>",
+      "css": ".ds-seg{display:inline-flex;} .ds-seg button{width:39px;height:24px;margin-left:-1.5px;background:transparent;color:var(--gk-ink, #16171a);border:1.5px solid var(--gk-ink, #16171a);border-radius:0;font:700 12px/1 'Overpass Mono', ui-monospace, monospace;cursor:pointer;} .ds-seg button:hover{background:rgba(22,23,26,.1);} .ds-seg button.on,.ds-seg button:active{background:var(--gk-ink, #16171a);color:var(--gk-milk, #eeebe3);} .ds-seg button:focus-visible{outline:1.5px solid currentColor;outline-offset:-5px;}"
+    },
+    {
+      "name": "Ink Button",
+      "kind": "button",
+      "refersTo": "ink-button",
+      "description": "Outlined ink action, caps; pressed fills ink.",
+      "html": "<button class=\"ds-ink\">BACK TO CONTROLS</button>",
+      "css": ".ds-ink{height:32px;padding:0 32px;background:transparent;color:var(--gk-ink, #16171a);border:1.5px solid var(--gk-ink, #16171a);border-radius:0;font:700 13px/1 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;letter-spacing:.08em;cursor:pointer;} .ds-ink:hover{border-width:2.25px;} .ds-ink:active{background:var(--gk-ink, #16171a);color:var(--gk-milk, #eeebe3);} .ds-ink:focus-visible{outline:1.5px solid var(--gk-ink, #16171a);outline-offset:3px;}"
+    },
+    {
+      "name": "Knob",
+      "kind": "custom",
+      "refersTo": "knob-cap",
+      "description": "Ink value arc on an ink-14% track, white cap with 1.5px ink outline, ink pointer, mono value below.",
+      "html": "<div class=\"ds-knob\" tabindex=\"0\"><svg viewBox=\"0 0 84 84\" width=\"84\" height=\"84\"><path d=\"M17.6 66.4A34.5 34.5 0 1 1 66.4 66.4\" fill=\"none\" stroke=\"rgba(22,23,26,.14)\" stroke-width=\"6.3\"/><path d=\"M17.6 66.4A34.5 34.5 0 0 1 42 7.5\" fill=\"none\" stroke=\"#16171a\" stroke-width=\"6.3\"/><circle cx=\"42\" cy=\"42\" r=\"23.7\" fill=\"#fff\" stroke=\"#16171a\" stroke-width=\"1.5\"/><path d=\"M42 32.5V21.6\" stroke=\"#16171a\" stroke-width=\"4.4\" stroke-linecap=\"round\"/></svg><div class=\"ds-knob-v\">5.0 dB</div></div>",
+      "css": ".ds-knob{display:inline-block;text-align:center;color:var(--gk-ink, #16171a);} .ds-knob:hover circle{stroke-width:2.5;} .ds-knob:focus-visible{outline:none;} .ds-knob:focus-visible svg{border-radius:50%;box-shadow:0 0 0 1.5px var(--gk-ink, #16171a);} .ds-knob-v{font:700 16px/1.45 'Overpass Mono', ui-monospace, monospace;}"
+    },
+    {
+      "name": "Over Flag",
+      "kind": "custom",
+      "refersTo": "over-flag",
+      "description": "Vermilion fill in the Out foot when the output has gone over; click to clear. The only vermilion element.",
+      "html": "<div class=\"ds-over\">OVER 0 dBFS</div>",
+      "css": ".ds-over{display:inline-flex;align-items:center;justify-content:center;height:26px;padding:0 12px;background:var(--gk-vermilion, #c22d17);color:var(--gk-milk, #eeebe3);font:700 12px/1 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;letter-spacing:.08em;}"
+    },
+    {
+      "name": "Open Tag",
+      "kind": "chip",
+      "refersTo": "open-tag",
+      "description": "1px ink-outlined caps tag marking a measurement still open.",
+      "html": "<p class=\"ds-open\"><span>OPEN</span> Character on a 250 Hz pump: &minus;40 dB.</p>",
+      "css": ".ds-open{display:flex;align-items:center;gap:10px;font:400 13px/1.25 Literata, Georgia, serif;color:var(--gk-ink, #16171a);} .ds-open span{display:inline-flex;align-items:center;justify-content:center;width:40px;height:16px;border:1px solid var(--gk-ink, #16171a);font:700 10px/1 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;letter-spacing:.08em;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Manual's Tab Rail",
+    "overview": "Good Knob looks like the tabbed section dividers of a boxed-software manual laid flat on a desk. A milk ground carries a row of index tabs, each tab leading into its own full-strength coloured section board, and on each board sits a sheet of milk acetate (the leaf) punched with two binder holes. Every control and every measured value is printed in ink on that acetate. The signal chain reads left to right as the rail itself: In, EQ, Character, Limiter, Out, joined by ink arrows between the tabs.\n\nThe system is dense but not crowded: one window, every stage visible at once, the controls leading and the meters confirming beneath them. Colour is structural, never decorative: a hue tells you which stage you are in and nothing else. Type is split three ways by what it says: a condensed grotesk names things, a mono reports what the plugin sets or measures, and a book serif speaks only in the Measured panel, where the plugin explains itself in sentences.\n\nThe world rejects the grey graphite hardware panel with a single orange accent. It also owes nothing to the commercial processor the sound is fitted to: any resemblance to that product's window is a defect.",
+    "keyCharacteristics": [
+      "Milk ground, five full-strength stage boards plus a violet Measured board, ink everything else.",
+      "Acetate leaves with two punched holes and one short hard shadow.",
+      "Stepped index tabs with one sloped shoulder; the active stage's tab rises.",
+      "Square corners everywhere except the tabs.",
+      "Condensed caps for names, mono for numbers, serif only for explanatory prose.",
+      "No easing: every state change lands in two discrete frames."
+    ],
+    "rules": [
+      {
+        "name": "The One Board, One Hue Rule",
+        "body": "A stage hue fills that stage's board and tab and nothing else. It never colours a control, a value, a meter fill or a button.",
+        "section": "colors"
+      },
+      {
+        "name": "The Vermilion Means Over Rule",
+        "body": "Vermilion marks an over (or, on future surfaces, an error). It is never a brand accent, a hover, or a highlight.",
+        "section": "colors"
+      },
+      {
+        "name": "The Never Tinted Prose Rule",
+        "body": "On the violet Measured panel, quiet text is Ink Quiet, never violet: tinted text there reads as a link.",
+        "section": "colors"
+      },
+      {
+        "name": "The Three Voices Rule",
+        "body": "Grotesk names, mono reports, serif explains. A number the plugin sets or measures is always mono; serif never appears on a stage board.",
+        "section": "typography"
+      },
+      {
+        "name": "The True Minus Rule",
+        "body": "Negative numbers use the minus sign (U+2212), never a hyphen; signed gains carry an explicit \"+\"; a level below the meter floor is an em dash. Units keep their own case inside caps captions (dB, dBFS, Hz, kHz).",
+        "section": "typography"
+      },
+      {
+        "name": "The Shared Rows Rule",
+        "body": "Controls, meters, readouts and bypass keys sit on the same horizontal rows across all boards. A new stage element takes an existing row before it invents one.",
+        "section": "layout"
+      },
+      {
+        "name": "The One Short Shadow Rule",
+        "body": "Only an acetate leaf casts a shadow, and only its own 2px edge. No soft shadows, glows or stacked elevation anywhere; this device is the acetate's thickness and never transfers to buttons, cards or the ground.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Square Except Tabs Rule",
+        "body": "Corner radius is 0 everywhere except index tabs (5px). A rounded button or card breaks the paper-divider illusion.",
+        "section": "shapes"
+      },
+      {
+        "name": "The Two Frames Rule",
+        "body": "No easing anywhere. Tab rise, leaf flip (face up, edge-on, face down) and the panel's open/close each move in two discrete steps 45ms apart (90ms total). Mid-flip the leaf is a narrow edge carrying nothing.",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "**Do** give each stage one board hue, used for its board and tab only.",
+      "**Do** print every control and value in ink on the acetate; use milk only as ink's reverse.",
+      "**Do** use mono for any number the plugin sets or measures, with a true minus sign.",
+      "**Do** show bypass by turning the leaf face down, keeping its settings readable and live.",
+      "**Do** move state in two discrete frames 45ms apart.",
+      "**Do** embed or self-host the three families; never fall back silently to system faces."
+    ],
+    "donts": [
+      "**Don't** build a grey graphite panel with a single orange accent.",
+      "**Don't** let the window or page resemble the commercial processor the sound is fitted to, or name it.",
+      "**Don't** use vermilion for anything but overs and errors.",
+      "**Don't** put serif type on a stage board, or colour text with the violet on the Measured panel.",
+      "**Don't** round corners outside the index tabs, or add soft shadows, glows or gradients.",
+      "**Don't** put small caps eyebrows or kickers above headings; captions name a control or a meter directly."
+    ]
+  }
+}

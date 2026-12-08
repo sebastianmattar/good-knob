@@ -55,15 +55,15 @@ Public material never names the reference plugin (decided 2026-12-07). The posit
 
 Host-facing values are formatted to three decimals with no unit label, which the measurement harness depends on. The plugin window may show units itself.
 
-**Metering data available:** the Character stage exposes gain reduction for the low, mid and high bands (`Character::gainReductionDb()`), and the limiter exposes its gain reduction (`TruePeakLimiter::gainReductionDb()`). Neither reaches an editor yet; doing so needs a thread-safe handoff from the audio thread.
+**Metering data available:** the Character stage exposes gain reduction for the low, mid and high bands (`Character::gainReductionDb()`), and the limiter exposes its gain reduction (`TruePeakLimiter::gainReductionDb()`). Both reach the plugin window through lock-free atomics the editor reads at 30 Hz, together with left and right sample peaks before and after the chain.
 
 **Not implemented:** Good Knob has no external sidechain, so the window shows no sidechain control.
 
-**Current window:** JUCE's `GenericAudioProcessorEditor` placeholder (`PluginProcessor.cpp`), one slider per parameter.
+**Current window:** the designed editor in `plugin/Source/PluginEditor.cpp` (direction in `.impeccable/surfaces/`).
 
 **Terminology:** Character, amount, Limiter Input Gain (the limiter's drive), bypass (per stage), null / null depth, render, reel.
 
-**Open model facts:** Character amounts between 0, 100 and 200 % are interpolated until the Character reel is rendered and fitted. The high band's release is not fitted yet. Input above 0 dBFS into Character holds only to −38 dB. Constants given in samples were measured at 48 kHz only.
+**Open model facts:** Character amounts are fitted at 0, 25 … 200 % and null −56 to −61 dB at every amount. Still open: content above 20 kHz (−50.5 dB), a 250 Hz pump (−40 dB), the attack of a 5 kHz level step, and the high band's release (a compromise). Input above 0 dBFS into Character nulls −24 to −38 dB at +12 dBFS. Not measured yet: 44.1 and 96 kHz, and real music. Constants given in samples were measured at 48 kHz only.
 
 **Licensing:** JUCE is used under AGPLv3, so the release is AGPLv3 (`LICENSE`), and the plugin's source must be available to users. The local measurement harness is not part of the plugin and is not published.
 
