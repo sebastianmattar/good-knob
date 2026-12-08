@@ -9,8 +9,9 @@ namespace ui
 {
 inline constexpr int baseWidth = 960, baseHeight = 600;
 inline constexpr auto productName = "Good Knob";
-// The repository does not exist yet; the Measured panel says so until it does.
-inline constexpr auto sourceLine = "Source code: link to be added";
+// Where the source is (AGPLv3): the Measured panel shows it as a link.
+inline constexpr auto sourceUrl = "https://github.com/sebastianmattar/good-knob";
+inline constexpr auto sourceText = "github.com/sebastianmattar/good-knob";
 } // namespace ui
 
 class GoodKnobEditor final : public juce::AudioProcessorEditor, private juce::Timer

@@ -292,6 +292,28 @@ struct InkButton final : juce::Button
     }
 };
 
+// A link on the Measured panel: mono ink text, underlined, that opens the browser.
+struct LinkButton final : juce::Button
+{
+    LinkButton (const String& text, const String& url) : Button (text), target (url)
+    {
+        setWantsKeyboardFocus (true);
+        setMouseCursor (juce::MouseCursor::PointingHandCursor);
+        onClick = [this] { juce::URL (target).launchInDefaultBrowser(); };
+    }
+    const String target;
+    void paintButton (Graphics& g, bool over, bool down) override
+    {
+        const auto f = font (Face::monoBold, 12.0f);
+        const float w = textWidth (f, getButtonText());
+        const auto r = getLocalBounds().toFloat();
+        g.setColour (ink); g.setFont (f);
+        g.drawText (getButtonText(), r.withWidth (w + 1.0f), Justification::centredLeft);
+        g.fillRect (0.0f, r.getBottom() - 2.5f, w, over || down ? 1.5f : 1.0f);
+        if (hasKeyboardFocus (false)) focusRing (g, r.withWidth (w).expanded (3.0f, 1.0f));
+    }
+};
+
 // Peak ballistics: the bar falls about 39 dB/s; the number holds a new peak for 1.5 s.
 struct Peak
 {
@@ -424,6 +446,10 @@ public:
         measuredTab.onClick = [this] { setInfo (! showInfo); };
         measuredTab.onStateChange = [this] { measuredHover = measuredTab.isOver(); animate(); };
         addAndMakeVisible (measuredTab);
+        sourceLink.setTitle ("Source code on GitHub");
+        sourceLink.setExplicitFocusOrder (order++);
+        sourceLink.setBounds (66, 428, 300, 18);
+        addChildComponent (sourceLink);
         backButton.setTitle ("Back to the controls");
         backButton.setExplicitFocusOrder (order++);
         backButton.onClick = [this] { setInfo (false); };
@@ -562,6 +588,7 @@ private:
             m->setAlpha (leafStep[sLimiter] == 1 ? 0.0f : leafStep[sLimiter] == 2 ? faceDownAlpha : 1.0f);
         }
         backButton.setVisible (panelStep == 2);
+        sourceLink.setVisible (panelStep == 2);
     }
     void setInfo (bool open)
     {
@@ -797,9 +824,9 @@ private:
         drawRich (g, "Measured at 48 kHz only. Not measured yet: 44.1 and 96 kHz, and real music.",
                   font (Face::serif, 14.5f), ink, { 66.0f, 262.0f, 300.0f, 50.0f }, 5.0f);
         drawRich (g, "Free software under the GNU Affero General Public License v3. Made by Sebastian Mattar.",
-                  font (Face::serif, 13.0f), q, { 66.0f, 380.0f, 300.0f, 44.0f }, 3.0f);
+                  font (Face::serif, 13.0f), q, { 66.0f, 356.0f, 300.0f, 44.0f }, 3.0f);
         g.setColour (ink); g.setFont (capsFont (12.0f));
-        g.drawText (String (ui::sourceLine).toUpperCase(), Rectangle<int> (66, 430, 300, 16), Justification::centredLeft);
+        g.drawText ("SOURCE CODE", Rectangle<int> (66, 410, 300, 16), Justification::centredLeft);   // the link below is a component
         g.setColour (q); g.setFont (font (Face::mono, 12.0f));
         g.drawText ("Version " JucePlugin_VersionString, Rectangle<int> (66, 452, 300, 16), Justification::centredLeft);
 
@@ -858,6 +885,7 @@ private:
     std::unique_ptr<juce::ParameterAttachment> modeAttachment;
     MeasuredTab measuredTab;
     InkButton backButton { "Back to controls" };
+    LinkButton sourceLink { ui::sourceText, ui::sourceUrl };
 
     Peak inPeak[2], outPeak[2], inNumber, outNumber;
     float grHeld[4] {};

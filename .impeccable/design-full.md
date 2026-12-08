@@ -324,7 +324,7 @@ Everything is rectangular with square corners: boards, leaves, bypass keys, size
 
 ### Measured Tab and Panel
 - **Tab:** violet, milk label, left-sloped shoulder. Hover rises 6px in two steps; open, it extends down to join its board.
-- **Panel:** a violet board replacing all five stages, with a single wide leaf. Left column: serif heading and prose, licence, source line, version, and the way back. Right column: a ruled table (Stage in grotesk, Null depth in mono, note in serif), then "Still open" items each tagged with an outlined OPEN tag. Escape closes it.
+- **Panel:** a violet board replacing all five stages, with a single wide leaf. Left column: serif heading and prose, licence, the source code link (a caps caption over the address in mono, underlined, opening the browser), version, and the way back. Right column: a ruled table (Stage in grotesk, Null depth in mono, note in serif), then "Still open" items each tagged with an outlined OPEN tag. Escape closes it.
 
 ### Ink Button
 - **Style:** square, 1.5px ink outline, key type, caps. Hover 2.25px outline; pressed fills ink with milk text. The Measured panel's way back.

@@ -145,8 +145,9 @@ Standalone), but no Windows build has been tried in a DAW yet.
 
 ## Installing
 
-Each release will have a zip for macOS (VST3, AU and Standalone, for Apple Silicon and
-Intel) and one for Windows (VST3 and Standalone). The builds are not code-signed yet.
+Each release on the [Releases page](https://github.com/sebastianmattar/good-knob/releases) will
+have a zip for macOS (VST3, AU and Standalone, for Apple Silicon and Intel) and one for Windows
+(VST3 and Standalone). The builds are not code-signed yet.
 
 - **macOS:** copy `Good Knob.vst3` into `~/Library/Audio/Plug-Ins/VST3` and
   `Good Knob.component` into `~/Library/Audio/Plug-Ins/Components`. Because the builds are
