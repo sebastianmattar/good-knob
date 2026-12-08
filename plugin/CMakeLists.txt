@@ -91,6 +91,17 @@ target_link_libraries(GoodKnob
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
 
+# Regression test of the sound (tools/regression.cpp): not built by default; CI builds and runs it.
+#   cmake --build <build> --target gkregress, then gkregress check plugin/tests/golden
+juce_add_console_app(gkregress PRODUCT_NAME "gkregress")
+set_target_properties(gkregress PROPERTIES EXCLUDE_FROM_ALL TRUE)
+target_sources(gkregress PRIVATE tools/regression.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/Parameters.cpp)
+target_include_directories(gkregress PRIVATE Source ${GOODKNOB_GENERATED})
+add_dependencies(gkregress GoodKnobGitSha)
+target_compile_definitions(gkregress PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+    JucePlugin_Name="Good Knob" JucePlugin_VersionString="${PROJECT_VERSION}")
+target_link_libraries(gkregress PRIVATE juce::juce_audio_utils juce::juce_dsp GoodKnobFonts juce::juce_recommended_config_flags)
+
 # Measurement helper (not part of the plugin): impulse responses of JUCE's oversampling filters.
 option(GOODKNOB_TOOLS "Build measurement helper tools" OFF)
 if(GOODKNOB_TOOLS)

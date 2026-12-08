@@ -69,13 +69,21 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq ninja-build xvfb libasound2-dev libjack-jackd2-dev libfreetype-dev \
             libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev \
-            libxrandr-dev libxrender-dev libgl1-mesa-dev
+            libxrandr-dev libxrender-dev libxi-dev libegl-dev libglu1-mesa-dev mesa-common-dev
 
       - name: Configure
         run: cmake -S plugin -B build ${{ matrix.configure }}
 
       - name: Build
         run: cmake --build build --config Release --parallel
+
+      # The sound against stored outputs of this plugin (plugin/tests/golden); an intentional
+      # change to the sound rewrites them with `gkregress write plugin/tests/golden`.
+      - name: Regression test
+        run: |
+          cmake --build build --config Release --target gkregress
+          r=$(find build/gkregress_artefacts -type f \( -name gkregress -o -name gkregress.exe \) | head -1)
+          if [[ "$RUNNER_OS" == Linux ]]; then xvfb-run -a "$r" check plugin/tests/golden; else "$r" check plugin/tests/golden; fi
 
       # Each bundle signed ad hoc as a whole, after the build has added everything to it
       # (moduleinfo.json, the icon); unsigned or broken seals make macOS call them damaged.
