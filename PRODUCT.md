@@ -58,15 +58,15 @@ Host-facing values are formatted to three decimals with no unit label, which the
 
 **Limiter Mode** (added 2026-12-08) is Good Knob's own, not the reference's: Fitted is the measured limiter, Clean an own design for mastering (steady gain on bass, no tail after a single hit, true peaks ≤ −0.1 dBTP on a BS.1770-4 meter). The plugin window doesn't show it yet; hosts do.
 
-**Metering data available:** the Character stage exposes gain reduction for the low, mid and high bands (`Character::gainReductionDb()`), and the limiter exposes its gain reduction (`TruePeakLimiter::gainReductionDb()`). Neither reaches an editor yet; doing so needs a thread-safe handoff from the audio thread.
+**Metering data available:** the Character stage exposes gain reduction for the low, mid and high bands (`Character::gainReductionDb()`), and the limiter exposes its gain reduction (`TruePeakLimiter::gainReductionDb()`, or `CleanLimiter`'s in Clean mode). Both reach the plugin window through lock-free atomics the editor reads at 30 Hz, together with left and right sample peaks before and after the chain.
 
 **Not implemented:** Good Knob has no external sidechain, so the window shows no sidechain control.
 
-**Current window:** JUCE's `GenericAudioProcessorEditor` placeholder (`PluginProcessor.cpp`), one slider per parameter.
+**Current window:** the designed editor in `plugin/Source/PluginEditor.cpp` (direction in `.impeccable/surfaces/`).
 
 **Terminology:** Character, amount, Limiter Input Gain (the limiter's drive), bypass (per stage), null / null depth, render, reel.
 
-**Open model facts:** The Character amount is measured at nine settings (0, 25 … 200 %) and joined by a smooth curve. The high band's release is a compromise between the main reel and the Character reel. Above 0 dBFS into the chain the saturator folds over; tones there null only −24 to −38 dB at +12 dBFS, although their harmonics match within about 1 dB. In Fitted mode the limiter's true peaks overshoot its −0.1 dBFS ceiling (up to +0.7 dBTP on the measurement signals, +2 dBTP on loud white noise), as the reference's do (+0.71 dBTP in its render 16); the Clean mode doesn't. Latency is 214 samples at 48 kHz in both modes (the Fitted mode alone would need the reference's 179). Constants given in samples were measured at 48 kHz only.
+**Open model facts:** Character amounts are fitted at 0, 25 … 200 % and null −56 to −61 dB at every amount. Still open: content above 20 kHz (−50.5 dB), a 250 Hz pump (−40 dB), the attack of a 5 kHz level step, and the high band's release (a compromise). Input above 0 dBFS into Character nulls −24 to −38 dB at +12 dBFS, although the harmonics match within about 1 dB. In Fitted mode the limiter's true peaks overshoot its −0.1 dBFS ceiling (up to +0.7 dBTP on the measurement signals, +2 dBTP on loud white noise), as the reference's do (+0.71 dBTP in its render 16); the Clean mode doesn't. Latency is 214 samples at 48 kHz in both modes (the Fitted mode alone would need the reference's 179). Not measured yet: the reference at 44.1 and 96 kHz, and real music. Constants given in samples were measured at 48 kHz only.
 
 **Licensing:** JUCE is used under AGPLv3, so the release is AGPLv3 (`LICENSE`), and the plugin's source must be available to users. The local measurement harness is not part of the plugin and is not published.
 

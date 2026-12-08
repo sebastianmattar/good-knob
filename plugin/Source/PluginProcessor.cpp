@@ -128,12 +128,11 @@ void GoodKnobProcessor::processChunk (float* left, float* right, int n)
 
     applyGain (inGain, inputGain->load(), left, right, n);
 
-    auto peakOf = [&] { return juce::jmax (juce::FloatVectorOperations::findMaximum (left, n),
-                                           juce::FloatVectorOperations::findMaximum (right, n),
-                                           -juce::FloatVectorOperations::findMinimum (left, n),
-                                           -juce::FloatVectorOperations::findMinimum (right, n)); };
+    auto peakOf = [n] (const float* x) { const auto r = juce::FloatVectorOperations::findMinAndMax (x, n);
+                                         return juce::jmax (r.getEnd(), -r.getStart()); };
     auto raise = [] (std::atomic<float>& a, float v) { if (v > a.load (std::memory_order_relaxed)) a.store (v, std::memory_order_relaxed); };
-    raise (meters.inPeak, peakOf());
+    raise (meters.inPeak[0], peakOf (left));
+    raise (meters.inPeak[1], peakOf (right));
 
     // EQ (no latency): it always runs, and its bypass crossfades to its input
     float* eqDry[] = { scratch.getWritePointer (0), scratch.getWritePointer (1) };
@@ -160,7 +159,8 @@ void GoodKnobProcessor::processChunk (float* left, float* right, int n)
     modeFade.apply (left, right, clean[0], clean[1], n);
 
     applyGain (outGain, outputGain->load(), left, right, n);
-    raise (meters.outPeak, peakOf());
+    raise (meters.outPeak[0], peakOf (left));
+    raise (meters.outPeak[1], peakOf (right));
 
     hostFade.apply (left, right, hostDry[0], hostDry[1], n);
 }

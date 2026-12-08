@@ -33,7 +33,11 @@ target_sources(GoodKnob PRIVATE
 
 juce_add_binary_data(GoodKnobFonts SOURCES
     Resources/fonts/BarlowSemiCondensed-500.ttf
-    Resources/fonts/BarlowSemiCondensed-700.ttf)
+    Resources/fonts/BarlowSemiCondensed-700.ttf
+    Resources/fonts/OverpassMono-500.ttf
+    Resources/fonts/OverpassMono-700.ttf
+    Resources/fonts/Literata-400.ttf
+    Resources/fonts/Literata-600.ttf)
 
 target_include_directories(GoodKnob PRIVATE Source)
 
@@ -60,4 +64,12 @@ if(GOODKNOB_TOOLS)
     target_sources(osprobe PRIVATE tools/osprobe.cpp)
     target_compile_definitions(osprobe PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
     target_link_libraries(osprobe PRIVATE juce::juce_dsp juce::juce_recommended_config_flags)
+
+    # Window snapshots: renders the editor offscreen to PNG, one file per state.
+    juce_add_console_app(gksnap PRODUCT_NAME "gksnap")
+    target_sources(gksnap PRIVATE tools/snapshot.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/Parameters.cpp)
+    target_include_directories(gksnap PRIVATE Source)
+    target_compile_definitions(gksnap PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1
+        JucePlugin_Name="Good Knob" JucePlugin_VersionString="${PROJECT_VERSION}")
+    target_link_libraries(gksnap PRIVATE juce::juce_audio_utils juce::juce_dsp GoodKnobFonts juce::juce_recommended_config_flags)
 endif()
