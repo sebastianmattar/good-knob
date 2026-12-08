@@ -12,7 +12,7 @@ Two surfaces, two stacks (decided 2026-12-07):
 
 - **Plugin window:** JUCE Components with a custom LookAndFeel, inside the existing JUCE 9.0.7 CMake project (`plugin/`). A JUCE WebView UI was considered and declined; `JUCE_WEB_BROWSER` stays 0. This surface is not HTML. The web detector and browser tools don't apply to it. Verify it by building the Standalone target and capturing its window.
 - **Web page:** static HTML/CSS, no build step, hosted on GitHub Pages. That page and the GitHub repository are the product's only web presence: no other site or domain (decided 2026-12-07).
-- **Repository and releases:** one public GitHub repository named `good-knob`. The page is served from its `docs/` folder. GitHub Actions builds macOS (VST3, AU) and Windows (VST3) from the same CMake project on each release tag, and the builds go to GitHub Releases. `LICENSE` holds the AGPL-3.0 text.
+- **Repository and releases:** one public GitHub repository named `good-knob`. The page is served from its `docs/` folder. GitHub Actions builds macOS (VST3, AU, CLAP), Windows and Linux (VST3, CLAP) from the same CMake project on every push, validates them (pluginval, clap-validator, auval, and a regression test of the sound against `plugin/tests/golden/`), and on each release tag publishes the zips to GitHub Releases with that version's section of `CHANGELOG.md` as the notes (`RELEASING.md`). CLAP comes from the clap-juce-extensions, pinned in `plugin/CMakeLists.txt` (added 2026-12-08). `LICENSE` holds the AGPL-3.0 text.
 - **Measurement harness:** `measure/` (Python harness, renders, Live set) stays local and is gitignored as a whole. It is never published.
 
 ## Users
@@ -21,7 +21,7 @@ Musicians and engineers who mix in a DAW and want one processor on the mix bus t
 
 ## Product Purpose
 
-Good Knob is a free, open-source (AGPLv3) mix-bus processor for macOS (VST3, AU, Standalone) and Windows (VST3, Standalone). Its signal chain is input gain → 3-band EQ → Character (a 3-band mid/side compressor with per-band sine saturation, amount 0–200 %) → true-peak limiter → output gain. Its sound is fitted to a reference commercial plugin by black-box measurement only: test signals go in, the outputs are measured, and Good Knob's own DSP is fitted to the results. Nothing is decompiled or copied.
+Good Knob is a free, open-source (AGPLv3) mix-bus processor for macOS (VST3, AU, CLAP, Standalone), Windows and Linux (VST3, CLAP, Standalone). Its signal chain is input gain → 3-band EQ → Character (a 3-band mid/side compressor with per-band sine saturation, amount 0–200 %) → true-peak limiter → output gain. Its sound is fitted to a reference commercial plugin by black-box measurement only: test signals go in, the outputs are measured, and Good Knob's own DSP is fitted to the results. Nothing is decompiled or copied.
 
 For the project, success means the plugin nulls deeply against renders of the reference, stage by stage and for the whole chain, and that the stages still open get closed (see Capabilities and Constraints).
 
@@ -33,7 +33,7 @@ Public material never names the reference plugin (decided 2026-12-07). The posit
 
 ## Operating Context
 
-- Runs inside a DAW host or as the Standalone app, on macOS (VST3, AU) and Windows (VST3); both are target platforms (decided 2026-12-07). Only the macOS build has run so far; it passes auval and pluginval at strictness 10. `.github/workflows/build.yml` builds and validates macOS and Windows on GitHub Actions, but has not run yet, because the repository is not on GitHub yet. The window has to look the same on both, so fonts are embedded rather than taken from the system.
+- Runs inside a DAW host or as the Standalone app, on macOS (VST3, AU, CLAP), Windows and Linux (VST3, CLAP); macOS and Windows are target platforms (decided 2026-12-07), Linux and CLAP were added 2026-12-08. Only the macOS VST3 and AU builds have been used in a DAW so far; every build passes pluginval at strictness 10 and clap-validator in CI, and macOS passes auval. The window has to look the same everywhere, so fonts are embedded rather than taken from the system.
 - Sits on the mix bus. The host shows and automates the parameters with its own generic display: Character appears there as 0–1, while the plugin window shows it as amount 0–200 % (amount = 200 × parameter).
 - Reports its stages' latency to the host.
 - The development loop runs through Ableton Live at 48 kHz: render the test reel through the reference, analyse, fit one stage, rebuild, match the plugin against every render, then null-test on real music. `measure/RENDERING.md` documents it (local only, like all of `measure/`).
@@ -54,10 +54,15 @@ Public material never names the reference plugin (decided 2026-12-07). The posit
 | Limiter Bypass | on/off | off |
 | Limiter Mode | Fitted / Clean | Fitted |
 | Oversampling | 1x / 2x | 1x |
+| Match Loudness | on/off | off |
 
 Host-facing values are formatted to three decimals with no unit label, which the measurement harness depends on. The plugin window may show units itself.
 
 **Oversampling** (added 2026-12-08) is also Good Knob's own: 2x runs Character's saturators at twice the rate (linear-phase filters, 31 samples more latency while on, so the host re-aligns when it's switched). The window shows it as 1x | 2x segments in the header.
+
+**Match Loudness** (added 2026-12-08) is Good Knob's own: it turns the output down by the difference between the input's and the output's short-term loudness (BS.1770, 3 s), never up, by at most 24 dB, gliding over about 1 s and held through silence, so the DAW bypass compares at equal loudness. The window shows it as a toggle key in the header, with the correction in mono when on. The Out board also shows the output's short-term LUFS and its highest true peak (dBTP) since the readouts were last clicked.
+
+**Compare A | B** (added 2026-12-08) is not a parameter: two stored sets of the sound's settings (everything but Oversampling and Match Loudness), switched in the header and saved in the plugin state. A switch moves the parameters as gestures, so the host sees it like a change of the controls.
 
 **Limiter Mode** (added 2026-12-08) is Good Knob's own, not the reference's: Fitted is the measured limiter, Clean an own design for mastering (steady gain on bass, no tail after a single hit, true peaks ≤ −0.1 dBTP on a BS.1770-4 meter). The window shows it as two mode segments, FITTED | CLEAN, on the Limiter board (DESIGN.md, Mode Segments).
 

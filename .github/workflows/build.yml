@@ -62,6 +62,10 @@ jobs:
             echo "::error::tag $GITHUB_REF_NAME does not match the version in plugin/CMakeLists.txt ($version)"
             exit 1
           fi
+          if [[ "$GITHUB_REF" == refs/tags/v* ]] && ! grep -q "^## $version " CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section for $version (a heading '## $version (date)')"
+            exit 1
+          fi
 
       - name: Linux packages
         if: runner.os == 'Linux'
@@ -161,6 +165,8 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+
       - uses: actions/download-artifact@v8
         with:
           path: dist
@@ -170,7 +176,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # the notes: this version's section of CHANGELOG.md, then what the downloads are
+          version="${GITHUB_REF_NAME#v}"
+          awk -v head="## $version " 'index($0, "## ") == 1 { if (on) exit; on = index($0, head) == 1; next } on' CHANGELOG.md > notes.md
+          {
+            echo
+            echo "### Downloads"
+            echo
+            echo "Builds for macOS (VST3, AU, CLAP, Standalone; Apple Silicon and Intel), Windows and Linux (VST3, CLAP, Standalone). The macOS builds are signed ad hoc but not notarized, and the Windows builds are unsigned: see Installing in the README."
+          } >> notes.md
           gh release create "$GITHUB_REF_NAME" dist/*.zip \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Good Knob ${GITHUB_REF_NAME#v}" \
-            --notes "Builds for macOS (VST3, AU, CLAP, Standalone; Apple Silicon and Intel), Windows and Linux (VST3, CLAP, Standalone). The macOS builds are signed ad hoc but not notarized, and the Windows builds are unsigned: see Installing in the README."
+            --title "Good Knob $version" \
+            --notes-file notes.md

@@ -1,6 +1,7 @@
 # Good Knob
 
-A free, open-source mix-bus processor: VST3, AU and Standalone, built with JUCE.
+A free, open-source mix-bus processor: VST3, AU, CLAP and Standalone, for macOS, Windows and
+Linux, built with JUCE.
 Website: https://sebastianmattar.github.io/good-knob/
 
 Input gain → three-band EQ → Character (three-band mid/side compression with saturation)
@@ -22,9 +23,10 @@ or copied; the name, UI and code are our own.
 | Limiter Input Gain | 0–12 dB | 5 dB |
 | Limiter Mode | Fitted, Clean | Fitted |
 | Oversampling (Character) | 1×, 2× | 1× |
+| Match Loudness | Off, On | Off |
 
 EQ, Character and Limiter each have their own bypass. Limiter Mode is the FITTED | CLEAN
-switch on the Limiter board. In your DAW's automation lanes, Character shows as 0–1
+switch on the Limiter board. Oversampling, Match Loudness and Compare A | B are in the header. In your DAW's automation lanes, Character shows as 0–1
 (0.5 = 100 %).
 
 ## Using Good Knob
@@ -48,7 +50,7 @@ untouched. The mid band starts compressing first, from about −40 dBFS, the low
   strength.
 - Character also turns quiet material up: at 100 % by +2.8 dB in the lows, +3.6 dB in the
   mids and +1.0 dB in the highs, and at 200 % by +4.1, +6.1 and +3.0 dB. Louder tends to sound
-  better, so compare settings at matched loudness, using Output Gain.
+  better, so compare settings at matched loudness: switch on Match Loudness (below).
 - The highs (above 2.5 kHz) get wider from the first percent, up to +3.8 dB on the side
   signal at 200 %. The mids widen only above 125 %, up to +1.2 dB. The lows keep their width.
 
@@ -82,6 +84,22 @@ matters mostly at 44.1 kHz, where loud treble otherwise folds back into the audi
 2× adds 31 samples of latency (0.7 ms at 44.1 kHz), and at 44.1 kHz the response falls slightly
 above 19 kHz (−0.6 dB at 20 kHz). Switching it fades the sound out and back in over about 12 ms
 and makes your DAW re-align, so set it before you play. 1× is the fitted sound.
+
+**Match Loudness** (in the header) turns the output down to the loudness of the input, so
+that switching Good Knob in and out with your DAW's bypass compares the processing, not the
+level. Both are measured as short-term loudness (ITU-R BS.1770, over the last 3 seconds), and
+the output follows the difference over about a second; through silence it holds. It only turns
+down, by up to 24 dB, and its key shows how much. It also applies to what you render, so switch
+it off for the final mix.
+
+**Compare A | B** (in the header) holds two sets of settings. Click A or B to switch between
+them; COPY TO B (or A) copies the current set over the other. The first time you switch, the
+other set starts as a copy of this one. Oversampling and Match Loudness belong to neither set,
+and both sets are saved with your project.
+
+**The Out board's readouts** show the output's short-term loudness in LUFS (over the last
+3 seconds) and its highest true peak in dBTP since you last clicked them. The true peak turns
+red above 0 dBTP.
 
 **Bypassing** a stage, or bypassing the whole plugin from your DAW, crossfades over 20 ms, so it
 doesn't click, and the DAW bypass keeps the plugin's delay, so nothing shifts in time. Bypassed
@@ -169,39 +187,55 @@ The Clean limiter mode is our own design, so it has no null depth.
 
 Version 0.1.1, still in development. Download it from the
 [Releases page](https://github.com/sebastianmattar/good-knob/releases), or build from source.
+What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 The plugin window (above) shows the whole chain at once: a board per stage with its controls,
-level and gain-reduction meters, and the Limiter Mode switch. It scales from 75 to 200 %.
-The macOS builds pass Apple's AU validation (auval) and pluginval at strictness 10. The
-build workflow (`.github/workflows/build.yml`) also builds and validates Windows (VST3,
-Standalone), but no Windows build has been tried in a DAW yet.
+level and gain-reduction meters, and the Limiter Mode switch. It scales from 75 to 200 %, and
+every control explains itself in a tooltip.
+The build workflow (`.github/workflows/build.yml`) builds macOS, Windows and Linux on every
+push and checks each build with pluginval at strictness 10, clap-validator, a regression test
+of the sound and, on macOS, Apple's AU validation (auval). The macOS builds have been used in
+DAWs; the Windows and Linux builds, and the CLAP builds, haven't been tried in one yet.
 
 ## Installing
 
 Each release on the [Releases page](https://github.com/sebastianmattar/good-knob/releases) has
-a zip for macOS (VST3, AU and Standalone, for Apple Silicon and Intel) and one for Windows
-(VST3 and Standalone).
+a zip for macOS (VST3, AU, CLAP and Standalone, for Apple Silicon and Intel), one for Windows
+and one for Linux (VST3, CLAP and Standalone). Version 0.1.1 has no CLAP or Linux builds yet;
+they come with the next release, and until then you can build them from source.
 
 **macOS.** The builds are signed ad hoc but not notarized by Apple, so macOS blocks them until
 you clear the flag it puts on downloaded files. Unzip, then in Terminal, from the unzipped folder:
 
 ```
-mkdir -p ~/Library/Audio/Plug-Ins/VST3 ~/Library/Audio/Plug-Ins/Components
+mkdir -p ~/Library/Audio/Plug-Ins/VST3 ~/Library/Audio/Plug-Ins/Components ~/Library/Audio/Plug-Ins/CLAP
 cp -R "Good Knob.vst3" ~/Library/Audio/Plug-Ins/VST3/
 cp -R "Good Knob.component" ~/Library/Audio/Plug-Ins/Components/
-xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"Good Knob.vst3" ~/Library/Audio/Plug-Ins/Components/"Good Knob.component"
+cp -R "Good Knob.clap" ~/Library/Audio/Plug-Ins/CLAP/
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"Good Knob.vst3" ~/Library/Audio/Plug-Ins/Components/"Good Knob.component" ~/Library/Audio/Plug-Ins/CLAP/"Good Knob.clap"
 ```
 
 Then restart your DAW, or rescan its plugins. If Logic doesn't list the AU, run
 `killall -9 AudioComponentRegistrar` and open Logic again. For the Standalone app, move
 `Good Knob.app` to Applications and run `xattr -dr com.apple.quarantine "/Applications/Good Knob.app"`.
 
-**Windows.** Copy the `Good Knob.vst3` folder into `C:\Program Files\Common Files\VST3`. The
-builds are unsigned, so Windows may warn before running the Standalone app.
+**Windows.** Copy the `Good Knob.vst3` folder into `C:\Program Files\Common Files\VST3`, and
+`Good Knob.clap` into `C:\Program Files\Common Files\CLAP`. The builds are unsigned, so
+Windows may warn before running the Standalone app.
+
+**Linux.** Copy the `Good Knob.vst3` folder into `~/.vst3` and `Good Knob.clap` into `~/.clap`
+(create them if they don't exist). The builds are for x86-64, made on Ubuntu 22.04.
 
 ## Building
 
-You need CMake 3.25 or newer, a C++20 compiler and Git. Ninja is optional. JUCE 9.0.7 is
-downloaded during the first configure.
+You need CMake 3.25 or newer, a C++20 compiler and Git. Ninja is optional. JUCE 9.0.7 and
+the CLAP extensions for JUCE are downloaded during the first configure. On Linux, install JUCE's
+dependencies first; on Ubuntu or Debian:
+
+```
+sudo apt install ninja-build libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev \
+  libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev \
+  libxrender-dev libxi-dev libegl-dev libglu1-mesa-dev mesa-common-dev
+```
 
 ```
 cmake -S plugin -B plugin/build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -209,9 +243,22 @@ cmake --build plugin/build
 ```
 
 The builds land in `plugin/build/GoodKnob_artefacts/Release/`: `VST3/Good Knob.vst3`,
-`AU/Good Knob.component` and `Standalone/Good Knob.app`. On macOS, add
-`-DGOODKNOB_COPY_AFTER_BUILD=ON` to the first command to copy the plugins into
-`~/Library/Audio/Plug-Ins`.
+`CLAP/Good Knob.clap`, `AU/Good Knob.component` (macOS) and the Standalone app in
+`Standalone/`. On macOS, add `-DGOODKNOB_COPY_AFTER_BUILD=ON` to the first command to copy the
+plugins into `~/Library/Audio/Plug-Ins`.
+
+**The regression test** renders a fixed test signal through Good Knob at nine settings and
+compares each output with the one stored in `plugin/tests/golden/`. It fails when any output
+differs by more than −100 dB (different compilers and systems differ by about −140 dB). It
+also checks that both Compare A | B sets survive saving and loading a project:
+
+```
+cmake --build plugin/build --target gkregress
+plugin/build/gkregress_artefacts/Release/gkregress check plugin/tests/golden
+```
+
+After an intentional change to the sound, run it with `write` instead of `check`, and commit
+the new files with the change. Releases are made as described in [RELEASING.md](RELEASING.md).
 
 `plugin/Source/dsp/` holds the signal processing. Every fitted constant is in
 `ModelConfig.h`.
