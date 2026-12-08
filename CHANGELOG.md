@@ -22,6 +22,8 @@ its section here.
 
 - The true peak on the Out board now also measures from the start of playback; clicking
   either board's readouts starts INT and dBTP again.
+- In CLAP hosts, the Bypass key is now the same switch as the DAW's bypass for the plugin, as
+  it already was in VST3 and AU hosts.
 
 ## 0.2.0 (2026-12-08)
 

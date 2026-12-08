@@ -22,6 +22,23 @@ FetchContent_Declare(clap-juce-extensions
 FetchContent_GetProperties(clap-juce-extensions)
 if(NOT clap-juce-extensions_POPULATED)
     FetchContent_Populate(clap-juce-extensions)
+    # The wrapper doesn't flag the processor's bypass parameter as CLAP_PARAM_IS_BYPASS
+    # (upstream issue #15), so CLAP hosts would keep their bypass apart from ours. Add the
+    # flag; this runs on every configure and does nothing once the line is there.
+    set(clap_wrapper "${clap-juce-extensions_SOURCE_DIR}/src/wrapper/clap-juce-wrapper.cpp")
+    file(READ "${clap_wrapper}" clap_wrapper_src)
+    if(NOT clap_wrapper_src MATCHES "CLAP_PARAM_IS_BYPASS")
+        # no line ending in the anchor: git on Windows checks the file out with CRLF
+        set(anchor "        if (paramVariant.processorParam->isBoolean())")
+        string(FIND "${clap_wrapper_src}" "${anchor}" at)
+        if(at EQUAL -1)
+            message(FATAL_ERROR "clap-juce-extensions changed: redo the bypass patch in plugin/CMakeLists.txt")
+        endif()
+        string(REPLACE "${anchor}"
+            "        if (paramVariant.processorParam == processor->getBypassParameter())\n            info->flags = info->flags | CLAP_PARAM_IS_BYPASS;\n${anchor}"
+            clap_wrapper_src "${clap_wrapper_src}")
+        file(WRITE "${clap_wrapper}" "${clap_wrapper_src}")
+    endif()
     add_subdirectory(${clap-juce-extensions_SOURCE_DIR} ${clap-juce-extensions_BINARY_DIR} EXCLUDE_FROM_ALL)
 endif()
 

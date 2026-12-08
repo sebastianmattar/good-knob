@@ -117,8 +117,8 @@ but not Bypass or Match Loudness, and not automation. Their tooltips name the st
 
 **Bypassing** a stage, or the whole plugin with the BYPASS key in the header, crossfades over
 20 ms, so it doesn't click, and the whole-plugin bypass keeps the plugin's delay, so nothing
-shifts in time. In VST3 and AU hosts the key is the same switch as your DAW's bypass for the
-plugin, so the two stay in step; in CLAP hosts the DAW's bypass is its own. While Good Knob is
+shifts in time. In VST3, AU and CLAP hosts the key is the same switch as your DAW's bypass for
+the plugin, so the two stay in step. While Good Knob is
 bypassed, every board's leaf turns face down, as a bypassed stage's does, and the
 gain-reduction meters rest. Bypassed stages keep running in the background, so CPU
 use doesn't drop.
