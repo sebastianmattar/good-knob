@@ -1,5 +1,6 @@
 #include "PluginEditor.h"
 #include "BinaryData.h"
+#include "GitSha.h"
 
 namespace
 {
@@ -601,7 +602,7 @@ private:
     // Out board's right edge, on a baseline in the strip below the boards.
     static constexpr int footBaseline = 592;
     static juce::Font footSmall() { return font (Face::mono, 12.0f); }
-    static String versionText() { return "v" JucePlugin_VersionString; }
+    static String versionText() { return "v" JucePlugin_VersionString " " + String::fromUTF8 ("\xc2\xb7") + " " GOODKNOB_GIT_SHA; }
     static float footLinkX() { return 936.0f - textWidth (linkFont(), "SOURCE CODE"); }
     static float footLicenceX() { return footLinkX() - 14.0f - textWidth (footSmall(), ui::licence); }
     static float footVersionX() { return footLicenceX() - 14.0f - textWidth (footSmall(), versionText()); }

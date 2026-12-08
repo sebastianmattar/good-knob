@@ -40,6 +40,15 @@ juce_add_binary_data(GoodKnobFonts SOURCES
 
 target_include_directories(GoodKnob PRIVATE Source)
 
+# The commit the build comes from, shown next to the version in the window
+set(GOODKNOB_GENERATED "${CMAKE_BINARY_DIR}/generated")
+add_custom_target(GoodKnobGitSha
+    COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR}/.. -DOUT=${GOODKNOB_GENERATED}/GitSha.h -P ${CMAKE_SOURCE_DIR}/cmake/GitSha.cmake
+    BYPRODUCTS ${GOODKNOB_GENERATED}/GitSha.h
+    COMMENT "Reading the git commit")
+add_dependencies(GoodKnob GoodKnobGitSha)
+target_include_directories(GoodKnob PRIVATE ${GOODKNOB_GENERATED})
+
 target_compile_definitions(GoodKnob PUBLIC
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
@@ -67,7 +76,8 @@ if(GOODKNOB_TOOLS)
     # Window snapshots: renders the editor offscreen to PNG, one file per state.
     juce_add_console_app(gksnap PRODUCT_NAME "gksnap")
     target_sources(gksnap PRIVATE tools/snapshot.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/Parameters.cpp)
-    target_include_directories(gksnap PRIVATE Source)
+    target_include_directories(gksnap PRIVATE Source ${GOODKNOB_GENERATED})
+    add_dependencies(gksnap GoodKnobGitSha)
     target_compile_definitions(gksnap PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1
         JucePlugin_Name="Good Knob" JucePlugin_VersionString="${PROJECT_VERSION}")
     target_link_libraries(gksnap PRIVATE juce::juce_audio_utils juce::juce_dsp GoodKnobFonts juce::juce_recommended_config_flags)
