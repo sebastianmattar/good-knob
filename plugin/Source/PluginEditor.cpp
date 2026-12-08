@@ -129,6 +129,10 @@ struct Look final : juce::LookAndFeel_V4
         setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
         setColour (juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
         setColour (juce::Slider::textBoxHighlightColourId, ink.withAlpha (0.18f));
+        setColour (juce::PopupMenu::backgroundColourId, milk);
+        setColour (juce::PopupMenu::textColourId, ink);
+        setColour (juce::PopupMenu::highlightedBackgroundColourId, ink);
+        setColour (juce::PopupMenu::highlightedTextColourId, milk);
     }
 
     void drawRotarySlider (Graphics& g, int x, int y, int w, int h, float pos, float a0, float a1, juce::Slider& s) override
@@ -189,6 +193,14 @@ struct Look final : juce::LookAndFeel_V4
     }
     juce::Font getLabelFont (juce::Label& l) override { return l.getFont(); }
 
+    juce::Font getPopupMenuFont() override { return font (Face::monoBold, 12.0f); }
+    void drawPopupMenuBackground (Graphics& g, int w, int h) override
+    {
+        g.fillAll (milk);
+        g.setColour (ink); g.drawRect (0, 0, w, h, 1);
+    }
+    int getPopupMenuBorderSize() override { return 1; }
+
     void drawCornerResizer (Graphics& g, int w, int h, bool over, bool dragging) override
     {
         g.setColour (ink.withAlpha (over || dragging ? 0.9f : 0.4f));
@@ -214,23 +226,33 @@ struct KnobSlider final : juce::Slider
 };
 
 // One segment of the window-size control.
+// The window size: one ink-outlined box showing the current size, with a drawn chevron; it
+// opens a menu of preset sizes. The corner still resizes freely; this is the keyboard's way,
+// the way to an exact (crisp) size, and the way back.
 struct SizeButton final : juce::Button
 {
-    explicit SizeButton (float s) : Button (String (juce::roundToInt (s * 100.0f))), scale (s)
+    SizeButton() : Button ("Window size")
     {
-        setTitle ("Window size " + getButtonText() + " percent");
+        setTitle ("Window size");
+        setDescription ("Opens a menu of window sizes; the corner also resizes freely");
         setWantsKeyboardFocus (true);
     }
-    const float scale;
+    float scale = 1.0f;
     void paintButton (Graphics& g, bool over, bool down) override
     {
         auto r = getLocalBounds().toFloat();
-        const bool on = getToggleState() || down;
-        if (on || over) { g.setColour (on ? ink : ink.withAlpha (0.1f)); g.fillRect (r); }
+        if (down || over) { g.setColour (down ? ink : ink.withAlpha (0.1f)); g.fillRect (r); }
         g.setColour (ink); g.drawRect (r, 1.5f);
-        g.setColour (on ? milk : ink); g.setFont (font (Face::monoBold, 12.0f));
-        g.drawText (getButtonText(), r, Justification::centred);
-        if (hasKeyboardFocus (false)) focusRing (g, r.reduced (3.5f), on ? milk : ink);
+        const auto c = down ? milk : ink;
+        g.setColour (c); g.setFont (font (Face::monoBold, 12.0f));
+        g.drawText (String (juce::roundToInt (scale * 100.0f)) + " %", r.withTrimmedLeft (8.0f).withTrimmedRight (20.0f), Justification::centredLeft);
+        juce::Path chevron;
+        const float cx = r.getRight() - 12.0f, cy = r.getCentreY();
+        chevron.startNewSubPath (cx - 4.0f, cy - 2.0f);
+        chevron.lineTo (cx, cy + 2.0f);
+        chevron.lineTo (cx + 4.0f, cy - 2.0f);
+        g.strokePath (chevron, juce::PathStrokeType (1.5f));
+        if (hasKeyboardFocus (false)) focusRing (g, r.reduced (3.5f), c);
     }
 };
 
@@ -414,14 +436,10 @@ public:
             });
             oversamplingAttachment->sendInitialUpdate();
         }
-        for (int i = 0; i < 4; ++i)
-        {
-            auto& b = *sizes.emplace_back (std::make_unique<SizeButton> (std::array { 0.75f, 1.0f, 1.5f, 2.0f }[(size_t) i]));
-            b.setBounds (sizeX + i * 38, 20, 39, 24);
-            b.setExplicitFocusOrder (order++);
-            b.onClick = [this, &b] { if (onScale) onScale (b.scale); };
-            addAndMakeVisible (b);
-        }
+        sizeButton.setBounds (sizeX, 20, sizeW, 24);
+        sizeButton.setExplicitFocusOrder (order++);
+        sizeButton.onClick = [this] { showSizeMenu(); };
+        addAndMakeVisible (sizeButton);
         addMouseListener (this, true);
         juce::Desktop::getInstance().addFocusChangeListener (this);
         applyVisibility();
@@ -441,8 +459,18 @@ public:
 
     void syncScale()
     {
-        for (auto& b : sizes) b->setToggleState (std::abs (b->scale - proc.editorScale) < 0.01f, juce::dontSendNotification);
-        repaint();   // small print sizes depend on the scale
+        sizeButton.scale = proc.editorScale;
+        repaint();   // small print sizes and the size label depend on the scale
+    }
+
+    void showSizeMenu()
+    {
+        juce::PopupMenu menu;
+        menu.setLookAndFeel (&look);
+        for (float s : { 0.75f, 1.0f, 1.5f, 2.0f })
+            menu.addItem (String (juce::roundToInt (s * 100.0f)) + " %", true, std::abs (s - proc.editorScale) < 0.01f,
+                          [this, s] { if (onScale) onScale (s); });
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&sizeButton).withMinimumWidth (sizeW));
     }
 
     // 30 Hz, from the editor's timer.
@@ -563,7 +591,7 @@ private:
         g.drawSingleLineText (versionText(), juce::roundToInt (footVersionX()), footBaseline);
         g.drawSingleLineText (ui::licence, juce::roundToInt (footLicenceX()), footBaseline);
         g.setFont (capsFont (11.0f));
-        g.drawText ("SIZE %", Rectangle<int> (sizeX - 68, 20, 60, 24), Justification::centredRight);
+        g.drawText ("SIZE", Rectangle<int> (sizeX - 68, 20, 60, 24), Justification::centredRight);
         g.drawText ("OVERSAMPLING", Rectangle<int> (oversamplingX - 108, 20, 100, 24), Justification::centredRight);
     }
 
@@ -577,8 +605,8 @@ private:
     static float footLinkX() { return 936.0f - textWidth (linkFont(), "SOURCE CODE"); }
     static float footLicenceX() { return footLinkX() - 14.0f - textWidth (footSmall(), ui::licence); }
     static float footVersionX() { return footLicenceX() - 14.0f - textWidth (footSmall(), versionText()); }
-    static constexpr int sizeX = 936 - 4 * 38 - 1;   // the size segments end flush with the Out board
-    static constexpr int oversamplingX = sizeX - 68 - 24 - 2 * 38 - 1;   // its two segments, 24 px left of "SIZE %"
+    static constexpr int sizeW = 76, sizeX = 936 - sizeW;   // the size box ends flush with the Out board
+    static constexpr int oversamplingX = sizeX - 68 - 24 - 2 * 38 - 1;   // its two segments, 24 px left of "SIZE"
 
     void paintStage (Graphics& g, int s)
     {
@@ -754,7 +782,7 @@ private:
     Look look;
     std::vector<std::unique_ptr<Knob>> knobs;
     std::vector<std::unique_ptr<Bypass>> bypasses;
-    std::vector<std::unique_ptr<SizeButton>> sizes;
+    SizeButton sizeButton;
     std::vector<std::unique_ptr<ModeButton>> modes;
     std::unique_ptr<juce::ParameterAttachment> modeAttachment;
     std::vector<std::unique_ptr<ModeButton>> oversampling;

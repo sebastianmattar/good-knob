@@ -136,16 +136,23 @@ components:
   bypass-key-bypassed:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.milk}"
-  size-segment:
+  header-segment:
     backgroundColor: "transparent"
     textColor: "{colors.ink}"
     typography: "{typography.mono-small}"
     rounded: "{rounded.none}"
     width: "39px"
     height: "24px"
-  size-segment-selected:
+  header-segment-selected:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.milk}"
+  size-box:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    typography: "{typography.mono-small}"
+    rounded: "{rounded.none}"
+    width: "76px"
+    height: "24px"
   mode-segment:
     backgroundColor: "transparent"
     textColor: "{colors.ink}"

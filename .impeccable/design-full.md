@@ -136,16 +136,23 @@ components:
   bypass-key-bypassed:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.milk}"
-  size-segment:
+  header-segment:
     backgroundColor: "transparent"
     textColor: "{colors.ink}"
     typography: "{typography.mono-small}"
     rounded: "{rounded.none}"
     width: "39px"
     height: "24px"
-  size-segment-selected:
+  header-segment-selected:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.milk}"
+  size-box:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    typography: "{typography.mono-small}"
+    rounded: "{rounded.none}"
+    width: "76px"
+    height: "24px"
   mode-segment:
     backgroundColor: "transparent"
     textColor: "{colors.ink}"
@@ -197,8 +204,8 @@ The world rejects the grey graphite hardware panel with a single orange accent. 
 Chalky, full-strength process hues on a warm milk paper, printed over in near-black ink.
 
 ### Primary
-- **Ink** (`ink`): every control, every value, every meter fill, every outline and focus ring. Knob value arcs, bypass keys, size segments, peak and gain-reduction bars are all ink. Track and trough fills are ink at low alpha (0.14 for knob tracks, 0.1 for meter troughs, 0.12 to 0.25 for rules).
-- **Milk** (`milk`): the window ground and the text colour on any ink-filled or dark-hue surface (selected size and mode segments, bypassed key, the Out tab, the over flag).
+- **Ink** (`ink`): every control, every value, every meter fill, every outline and focus ring. Knob value arcs, bypass keys, header segments, the size box, peak and gain-reduction bars are all ink. Track and trough fills are ink at low alpha (0.14 for knob tracks, 0.1 for meter troughs, 0.12 to 0.25 for rules).
+- **Milk** (`milk`): the window ground and the text colour on any ink-filled or dark-hue surface (selected header and mode segments, bypassed key, the Out tab, the over flag).
 
 ### Secondary: the stage hues
 Each hue belongs to exactly one board and its tab.
@@ -243,7 +250,7 @@ All six faces are embedded (OFL), so the window renders identically on macOS and
 - **Value Hero** (mono 700, 22px): the Character amount, the one oversized value.
 - **Value** (mono 700, 14 to 16px): knob values; 15px for gains, 14px for EQ, 16px for limiter drive.
 - **Readout** (mono 700, 13px): peak and gain-reduction numbers under the meters, null depths at 13.5px.
-- **Mono Small** (mono 500, 11 to 12px): version, band frequencies, size segments.
+- **Mono Small** (mono 500, 11 to 12px): version, band frequencies, header segments, the size box.
 - **Scale** (mono 500, 9.5px): meter scale numbers. Small print never renders below 8.5 screen pixels, whatever the window scale.
 - **Headline / Title / Body / Body Small** (Literata 600 27px, 600 16px, 400 14.5px, 400 13px): the web page's headings and explanatory prose; not used in the window.
 
@@ -253,9 +260,9 @@ All six faces are embedded (OFL), so the window renders identically on macOS and
 
 ## Layout
 
-A fixed 960 x 600 canvas at 8:5, scaled as a whole between 75% and 200% (segment presets 75 / 100 / 150 / 200, plus a free corner resize locked to the aspect ratio). Nothing reflows; the window is one composition.
+A fixed 960 x 600 canvas at 8:5, scaled as a whole between 75% and 200% (a size menu with presets 75 / 100 / 150 / 200, plus a free corner resize locked to the aspect ratio). Nothing reflows; the window is one composition.
 
-- **Header** (0 to 60px): wordmark at the 24px gutter; at the right, the OVERSAMPLING segments (1× | 2×), then 24px on the SIZE % segments, which end flush with the Out board's right edge.
+- **Header** (0 to 60px): wordmark at the 24px gutter; at the right, the OVERSAMPLING segments (1× | 2×), then 24px on the SIZE box, which ends flush with the Out board's right edge.
 - **Corner** (below the boards, baseline 592): the version and the licence notice (AGPL-3.0), both mono in Ink Quiet, and the SOURCE CODE link, 14px apart, ending flush with the Out board's right edge, clear of the resize corner.
 - **Tab rail** (above the boards, from y 60): five stage tabs, stepped up toward Character (28 / 32 / 38 / 32 / 28px tall). Ink arrows (1.5px, 7px heads) run from each tab's shoulder to the next board, 12px above the board tops.
 - **Boards** (y 98 to 576): widths 118 / 196 / 260 / 196 / 118 with 6px gaps inside the 24px gutter. Character is the widest board and carries the largest knob (116px). Leaves inset 10px from their board.
@@ -276,7 +283,7 @@ Flat paper with exactly one depth device. Boards, tabs and the ground are flat c
 
 ## Shapes
 
-Everything is rectangular with square corners: boards, leaves, bypass keys, size segments, meter bars, the over flag. Circles appear only where a physical object is round: knob caps and tracks, and the two punched holes. The only rounded corners belong to the index tabs (5px), each with one flush edge and one sloped shoulder (12px run) whose foot tucks under its board. Stage tabs slope to the right.
+Everything is rectangular with square corners: boards, leaves, bypass keys, header segments, the size box, meter bars, the over flag. Circles appear only where a physical object is round: knob caps and tracks, and the two punched holes. The only rounded corners belong to the index tabs (5px), each with one flush edge and one sloped shoulder (12px run) whose foot tucks under its board. Stage tabs slope to the right.
 
 **The Square Except Tabs Rule.** Corner radius is 0 everywhere except index tabs (5px). A rounded button or card breaks the paper-divider illusion.
 
@@ -303,14 +310,18 @@ Everything is rectangular with square corners: boards, leaves, bypass keys, size
 - **Engaged:** "BYPASS" in ink. **Bypassed:** ink fill, "BYPASSED" in milk.
 - **Hover / Pressed:** outline thickens to 2.25px. **Focus:** 1.5px ink ring 3px outside.
 
-### Size Segments
-- **Style:** four abutting 39 x 24px ink-outlined segments, mono labels. The two oversampling segments (1×, 2×) are built the same way.
+### Header Segments (Oversampling)
+- **Style:** two abutting 39 x 24px ink-outlined segments, mono labels (1×, 2×).
 - **Selected / Pressed:** ink fill, milk label. **Hover:** ink at 10%. **Focus:** inner ring, milk on the selected segment.
+
+### Size Box
+- **Style:** one 76 x 24px ink-outlined box: the current size in mono ("100 %") and a drawn chevron (1.5px ink, never a font glyph). It opens a menu of 75, 100, 150 and 200 %: milk ground, 1px ink border, mono items, ink highlight with milk text, a tick on the current size. The corner still resizes freely; the box is the keyboard's way to resize, the way to an exact (pixel-crisp) size, and the way back. Replaced four always-visible size segments on 2026-12-08: a set-once setting shouldn't outweigh Oversampling.
+- **Hover:** ink at 10%. **Pressed:** ink fill, milk label. **Focus:** inner ring.
 
 ### Mode Segments
 - **Use:** the Limiter's mode, FITTED or CLEAN, on its leaf in the mode row.
 - **Style:** two abutting 72 x 24px ink-outlined segments sharing their middle edge, together exactly as wide as the bypass key below. Key type in caps, because the modes are names, not numbers (the size segments are mono).
-- **Selected / Pressed / Hover / Focus:** as the size segments. Face down, they dim with the leaf and stay live, like the knobs.
+- **Selected / Pressed / Hover / Focus:** as the header segments. Face down, they dim with the leaf and stay live, like the knobs.
 
 ### Source Link
 - **Style:** "SOURCE CODE" in label caps (11px), ink, underlined 1px (1.5px on hover or press). In the bottom-right corner after the licence notice; opens the repository in the browser. **Focus:** 1.5px ink ring 3px outside.
