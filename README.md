@@ -1,6 +1,7 @@
 # Good Knob
 
 A free, open-source mix-bus processor: VST3, AU and Standalone, built with JUCE.
+Website: https://sebastianmattar.github.io/good-knob/
 
 Input gain → three-band EQ → Character (three-band mid/side compression with saturation)
 → true-peak limiter → output gain.
@@ -51,6 +52,8 @@ untouched. The mid band starts compressing first, from about −40 dBFS, the low
 - The highs (above 2.5 kHz) get wider from the first percent, up to +3.8 dB on the side
   signal at 200 %. The mids widen only above 125 %, up to +1.2 dB. The lows keep their width.
 
+![What the Character amount sets in each band, from 0 to 200 %: makeup gain, how much of the compression curve applies, the saturation mix and the side width](docs/diagrams/character-knob.png)
+
 **Above 0 dBFS into Character** (Input Gain up on an already loud mix), its saturator folds
 over and distorts hard: at +12 dBFS, a low tone's third harmonic gets louder than the tone
 itself. Use that on purpose, or keep the level into Character below 0 dBFS.
@@ -70,6 +73,8 @@ it limits:
   Output Gain, which comes after the limiter, by 0.9 dB.
 
 Switching modes crossfades, and both modes have the same latency.
+
+![Fitted and Clean measured on the plugin: the gain through a loud 40 Hz note, where Fitted dips on every peak and Clean holds still, and the level of the rest of the mix around one loud hit, where Fitted stays about 1 dB down for most of a second and Clean is back within about 50 ms](docs/diagrams/limiter.png)
 
 **Oversampling** (in the header) runs Character's saturators at twice the sample rate. That
 matters mostly at 44.1 kHz, where loud treble otherwise folds back into the audible band: a
@@ -92,14 +97,14 @@ processor it's fitted to.
 
 ## How it works
 
-```
-Input Gain → EQ → Character → Limiter → Output Gain
-```
+![The signal chain: Input Gain, then the three-band EQ, Character, the Limiter (Fitted or Clean) and Output Gain](docs/diagrams/chain.png)
 
 **EQ.** Three second-order filters in double precision: low shelf 180 Hz, bell 637 Hz (Q 0.5),
 high shelf 10 kHz.
 
 **Character**, per sample:
+
+![Inside Character: mid/side, a three-band crossover, and per band a detector, the gain, the saturator and the side width, then the bands summed](docs/diagrams/character.png)
 
 1. Left and right become mid and side, and each is split into three bands at 163 Hz and
    2.52 kHz. The split is subtractive (Linkwitz–Riley filters), so the bands add back up to the
@@ -172,7 +177,8 @@ Still open:
 
 ## Status
 
-Version 0.1.0, in development. There are no release builds yet, so build from source.
+Version 0.1.0, the first release, still in development. Download it from the
+[Releases page](https://github.com/sebastianmattar/good-knob/releases), or build from source.
 The plugin window (above) shows the whole chain at once: a board per stage with its controls,
 level and gain-reduction meters, and the Limiter Mode switch. It scales from 75 to 200 %.
 The macOS builds pass Apple's AU validation (auval) and pluginval at strictness 10. The
@@ -181,8 +187,8 @@ Standalone), but no Windows build has been tried in a DAW yet.
 
 ## Installing
 
-Each release on the [Releases page](https://github.com/sebastianmattar/good-knob/releases) will
-have a zip for macOS (VST3, AU and Standalone, for Apple Silicon and Intel) and one for Windows
+Each release on the [Releases page](https://github.com/sebastianmattar/good-knob/releases) has
+a zip for macOS (VST3, AU and Standalone, for Apple Silicon and Intel) and one for Windows
 (VST3 and Standalone). The builds are not code-signed yet.
 
 - **macOS:** copy `Good Knob.vst3` into `~/Library/Audio/Plug-Ins/VST3` and
