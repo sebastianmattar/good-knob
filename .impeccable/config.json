@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "docs/index.html"
+        ],
+        "createdAt": "2026-12-08T12:42:11.812Z",
+        "reason": "design system: milk #eeebe3 is the established world's ground (DESIGN.md colors.milk), shared with the plugin window"
+      }
+    ]
+  }
+}

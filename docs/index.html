@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Good Knob · a free mix-bus processor, fitted by measurement</title>
+<meta name="description" content="Good Knob is a free, open-source mix-bus processor for macOS and Windows: three-band EQ, three-band mid/side compression with saturation, and a true-peak limiter, each fitted to a commercial processor by measurement.">
+<meta property="og:title" content="Good Knob">
+<meta property="og:description" content="A free, open-source mix-bus processor, fitted by measurement. VST3 · AU · macOS · Windows.">
+<meta property="og:image" content="https://sebastianmattar.github.io/good-knob/social-preview.png">
+<meta property="og:url" content="https://sebastianmattar.github.io/good-knob/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#eeebe3">
+<meta name="color-scheme" content="light">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+@font-face { font-family: "Barlow Semi Condensed"; font-weight: 500; font-display: swap; src: url("fonts/BarlowSemiCondensed-500.ttf") format("truetype"); }
+@font-face { font-family: "Barlow Semi Condensed"; font-weight: 700; font-display: swap; src: url("fonts/BarlowSemiCondensed-700.ttf") format("truetype"); }
+@font-face { font-family: "Overpass Mono"; font-weight: 500; font-display: swap; src: url("fonts/OverpassMono-500.ttf") format("truetype"); }
+@font-face { font-family: "Overpass Mono"; font-weight: 700; font-display: swap; src: url("fonts/OverpassMono-700.ttf") format("truetype"); }
+@font-face { font-family: "Literata"; font-weight: 400; font-display: swap; src: url("fonts/Literata-400.ttf") format("truetype"); }
+@font-face { font-family: "Literata"; font-weight: 600; font-display: swap; src: url("fonts/Literata-600.ttf") format("truetype"); }
+
+:root {
+  --milk: #eeebe3; --ink: #16171a; --quiet: #5a554c; --rule: rgba(22, 23, 26, .18);
+  --grot: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+  --mono: "Overpass Mono", ui-monospace, monospace;
+  --serif: "Literata", Georgia, serif;
+  --gutter: 48px;
+}
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--milk); color: var(--ink); -webkit-text-size-adjust: 100%; }
+body { font-family: var(--grot); font-size: 18px; line-height: 1.45; }
+::selection { background: var(--ink); color: var(--milk); }
+a { color: var(--ink); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 3px; }
+img { display: block; width: 100%; height: auto; }
+
+.sheet { display: grid; grid-template-columns: 460px minmax(0, 1fr); max-width: 1440px; margin: 0 auto; min-height: 100vh; }
+.spec { padding: 40px 40px 48px var(--gutter); border-right: 1.5px solid var(--ink); }
+.spec-inner { position: sticky; top: 40px; }
+.body { padding: 40px var(--gutter) 64px 40px; min-width: 0; }
+
+h1 { font-weight: 700; font-size: 58px; line-height: .95; letter-spacing: .01em; }
+.meta { font-family: var(--mono); font-size: 14px; color: var(--quiet); margin-top: 10px; letter-spacing: .02em; }
+.lede { font-family: var(--serif); font-size: 18px; line-height: 1.55; margin: 22px 0 26px; max-width: 30em; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn, .btn2 { display: inline-block; font-weight: 700; font-size: 17px; letter-spacing: .08em; text-decoration: none; padding: 13px 26px; border: 1.5px solid var(--ink); }
+.btn { background: var(--ink); color: var(--milk); }
+.btn:hover { background: var(--milk); color: var(--ink); }
+.btn2:hover { background: rgba(22, 23, 26, .1); }
+.note { font-family: var(--serif); font-size: 15px; line-height: 1.55; color: var(--quiet); margin-top: 10px; max-width: 46em; }
+.fine { font-family: var(--mono); font-size: 13px; color: var(--quiet); margin-top: 12px; line-height: 1.6; }
+
+h2 { font-size: 15px; font-weight: 700; letter-spacing: .1em; color: var(--quiet); margin: 34px 0 6px; }
+.body h2 { font-size: 17px; color: var(--ink); border-top: 1.5px solid var(--ink); padding-top: 10px; margin: 44px 0 14px; }
+.body section { margin-top: 56px; }
+.body section > h2:first-child { margin-top: 0; }
+.spec h2 { margin-top: 30px; }
+table { width: 100%; border-collapse: collapse; }
+td, th { padding: 9px 0; border-top: 1px solid var(--rule); font-size: 17px; text-align: left; font-weight: 500; vertical-align: top; }
+tr:last-child td, tr:last-child th { border-bottom: 1px solid var(--rule); }
+td.v { font-family: var(--mono); font-size: 15px; text-align: right; white-space: nowrap; padding-left: 16px; }
+.nulls td.v { font-size: 17px; font-weight: 700; text-align: left; padding-left: 0; width: 13em; }
+.nulls th { font-weight: 700; width: 9em; }
+.nulls td.note { font-family: var(--serif); font-size: 15px; line-height: 1.5; }
+
+figure { margin: 0 0 8px; }
+figcaption { font-family: var(--mono); font-size: 13px; color: var(--quiet); margin: 0 0 10px; letter-spacing: .02em; }
+.fig + .fig, .body > figure + figure, .text + figure { margin-top: 36px; }
+.window { border: 1.5px solid var(--ink); }
+p.text, li { font-family: var(--serif); font-size: 16.5px; line-height: 1.6; max-width: 46em; }
+p.text + p.text { margin-top: 10px; }
+ul.open { list-style: none; padding: 0; }
+ul.open li { display: flex; gap: 14px; padding: 9px 0; border-top: 1px solid var(--rule); max-width: none; }
+ul.open li:last-child { border-bottom: 1px solid var(--rule); }
+.tag { flex: none; font-family: var(--grot); font-weight: 700; font-size: 12px; letter-spacing: .08em; border: 1px solid var(--ink); padding: 1px 7px; height: fit-content; margin-top: 3px; }
+pre { font-family: var(--mono); font-size: 14px; line-height: 1.6; background: rgba(22, 23, 26, .06); padding: 14px 16px; overflow-x: auto; margin-top: 10px; }
+code { font-family: var(--mono); font-size: .88em; }
+.steps { padding-left: 1.2em; margin-top: 8px; }
+.steps li + li { margin-top: 6px; }
+footer { margin-top: 64px; padding-top: 14px; border-top: 1.5px solid var(--ink); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-family: var(--mono); font-size: 13px; color: var(--quiet); }
+
+@media (max-width: 1000px) {
+  :root { --gutter: 24px; }
+  .sheet { grid-template-columns: minmax(0, 1fr); }
+  .spec { padding: 32px var(--gutter) 8px; border-right: 0; border-bottom: 1.5px solid var(--ink); }
+  .spec-inner { position: static; }
+  .body { padding: 32px var(--gutter) 48px; }
+  h1 { font-size: 48px; }
+}
+@media (max-width: 640px) {
+  .nulls tr { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; border-top: 1px solid var(--rule); padding: 9px 0; }
+  .nulls tr:last-child { border-bottom: 1px solid var(--rule); }
+  .nulls th, .nulls td { border: 0 !important; padding: 0; width: auto !important; }
+  .nulls td.v { text-align: right; }
+  .nulls td.note { grid-column: 1 / -1; margin-top: 4px; }
+}
+</style>
+</head>
+<body>
+<div class="sheet">
+  <aside class="spec">
+    <div class="spec-inner">
+      <h1>GOOD KNOB</h1>
+      <p class="meta">DATASHEET · v0.1.0 · AGPL-3.0</p>
+      <p class="lede">A free mix-bus processor whose sound is fitted, stage by stage, to a commercial one by measurement alone: test signals in, outputs compared, nothing copied.</p>
+      <div class="actions">
+        <a class="btn" href="https://github.com/sebastianmattar/good-knob/releases/latest">DOWNLOAD v0.1.0</a>
+        <a class="btn2" href="https://github.com/sebastianmattar/good-knob">SOURCE</a>
+      </div>
+      <p class="fine">macOS: VST3, AU, app (Apple Silicon and Intel)<br>Windows: VST3, app · Builds are unsigned: see <a href="#installing">Installing</a></p>
+
+      <h2>CONTROLS</h2>
+      <table>
+        <tr><td>Input gain, output gain</td><td class="v">±12 dB</td></tr>
+        <tr><td>EQ low 180 Hz, mid 637 Hz, high 10 kHz</td><td class="v">±6 dB</td></tr>
+        <tr><td>Character amount</td><td class="v">0–200 %</td></tr>
+        <tr><td>Limiter input gain</td><td class="v">0–12 dB</td></tr>
+        <tr><td>Limiter mode</td><td class="v">Fitted / Clean</td></tr>
+        <tr><td>Oversampling (Character)</td><td class="v">1× / 2×</td></tr>
+      </table>
+
+      <h2>PERFORMANCE</h2>
+      <table>
+        <tr><td>Latency at 48 kHz</td><td class="v">214 samples</td></tr>
+        <tr><td>with Oversampling 2×</td><td class="v">245 samples</td></tr>
+        <tr><td>CPU, one Apple M1 Pro core</td><td class="v">1.5 %</td></tr>
+        <tr><td>Sample rates</td><td class="v">44.1–384 kHz</td></tr>
+        <tr><td>Formats</td><td class="v">VST3, AU, app</td></tr>
+      </table>
+    </div>
+  </aside>
+
+  <main class="body">
+    <figure>
+      <figcaption>FIG. 1 — THE WINDOW: THE WHOLE CHAIN AT ONCE</figcaption>
+      <img class="window" src="window.png" width="1920" height="1200" alt="Good Knob's window: five coloured boards in a row for In, EQ, Character, Limiter and Out, with their knobs, level and gain-reduction meters, the limiter's Fitted and Clean switch, and a bypass key on each stage">
+    </figure>
+
+    <h2>NULL DEPTH AGAINST THE REFERENCE RENDERS</h2>
+    <table class="nulls">
+      <tr><th>Bypass path</th><td class="v">−127 dB</td><td class="note">Latency and fractional delay.</td></tr>
+      <tr><th>EQ</th><td class="v">−124 to −128 dB</td><td class="note">Each band, across ±6 dB.</td></tr>
+      <tr><th>Limiter</th><td class="v">−107 dB</td><td class="note">Fitted mode, default drive. At +12 dB: −98 dB on tones, −51 dB on noise.</td></tr>
+      <tr><th>Character</th><td class="v">−48 to −61 dB</td><td class="note">Four test renders. Each amount from 0 to 200 %: −56 to −61 dB.</td></tr>
+    </table>
+    <p class="note">The level of the difference between the two outputs, relative to the output; lower is closer. At −60 dB the difference is a thousandth of the signal. All renders at 48 kHz. The Clean limiter mode is our own design, so it has no null depth.</p>
+
+    <section>
+      <figure>
+        <figcaption>FIG. 2 — THE SIGNAL CHAIN</figcaption>
+        <picture><source media="(max-width: 640px)" srcset="diagrams/chain-narrow.png" width="960" height="1240"><img src="diagrams/chain.png" width="1920" height="320" alt="The signal chain: Input Gain, then the three-band EQ, Character, the Limiter (Fitted or Clean) and Output Gain"></picture>
+      </figure>
+      <p class="text">Put Good Knob last on your mix bus or master. Input Gain sets how hard the signal hits Character and the limiter; Output Gain only changes the level that comes out. The EQ comes first, so a boost also drives that band of Character harder. Every stage has its own bypass, and bypassing crossfades over 20 ms, so it never clicks. Latency is 214 samples at 48 kHz, or 245 with Oversampling 2×; DAWs compensate for it automatically.</p>
+    </section>
+
+    <section>
+      <h2>CHARACTER</h2>
+      <figure>
+        <figcaption>FIG. 3 — INSIDE CHARACTER</figcaption>
+        <picture><source media="(max-width: 640px)" srcset="diagrams/character-narrow.png" width="960" height="1480"><img src="diagrams/character.png" width="1920" height="630" alt="Inside Character: mid/side, a three-band crossover, and per band a detector, the gain, the saturator and the side width, then the bands summed"></picture>
+      </figure>
+      <p class="text">Character splits the mix into mid and side and into three bands at 163 Hz and 2.52 kHz. Each band has its own compressor, which listens to the band's mid signal and acts on mid and side alike, then a sine saturator that is gentle at normal levels and folds over when pushed past 0 dBFS. Last, the band's side signal is widened.</p>
+      <figure class="fig">
+        <figcaption>FIG. 4 — WHAT THE AMOUNT SETS, PER BAND</figcaption>
+        <picture><source media="(max-width: 640px)" srcset="diagrams/character-knob-narrow.png" width="960" height="2300"><img src="diagrams/character-knob.png" width="1920" height="1120" alt="What the Character amount sets in each band, from 0 to 200 %: makeup gain, how much of the compression curve applies, the saturation mix and the side width"></picture>
+      </figure>
+      <p class="text">At 0 % there is no compression and no saturation, flat within 0.1 dB. Up to 100 % compression and saturation fade in together; from 100 to 200 % the compression grows to its full strength. Character also turns quiet material up, by up to +6.1 dB in the mids at 200 %, so compare settings at matched loudness. With Oversampling 2× the saturators run at twice the sample rate, which matters mostly at 44.1 kHz.</p>
+    </section>
+
+    <section>
+      <h2>LIMITER</h2>
+      <figure>
+        <figcaption>FIG. 5 — FITTED AND CLEAN, MEASURED ON THE PLUGIN</figcaption>
+        <picture><source media="(max-width: 640px)" srcset="diagrams/limiter-narrow.png" width="960" height="1440"><img src="diagrams/limiter.png" width="1920" height="720" alt="Fitted and Clean measured on the plugin: the gain through a loud 40 Hz note, where Fitted dips on every peak and Clean holds still, and the level of the rest of the mix around one loud hit, where Fitted stays about 1 dB down for most of a second and Clean is back within about 50 ms"></picture>
+      </figure>
+      <p class="text"><strong>Fitted</strong> is the limiter of the processor Good Knob is fitted to: loud and punchy, sample peaks at −0.1 dBFS, but not clean on bass, and true peaks can pass the ceiling. <strong>Clean</strong> is our own design for the end of a mastering chain: steady gain through a bass note, no tail after a hit, and true peaks at or below −0.1 dBTP on a BS.1770-4 meter. Switching between them crossfades, at the same latency.</p>
+    </section>
+
+    <section>
+      <h2>STILL OPEN</h2>
+      <ul class="open">
+        <li><span class="tag">OPEN</span><span>Character above 20 kHz: −50.5 dB on sweeps and impulses.</span></li>
+        <li><span class="tag">OPEN</span><span>Character driven by a loud 250 Hz tone: −40 dB.</span></li>
+        <li><span class="tag">OPEN</span><span>The attack of a 5 kHz level step: 0.2 to 0.4 dB off for 2 ms.</span></li>
+        <li><span class="tag">OPEN</span><span>The high band's release, fitted as a compromise between two tests.</span></li>
+        <li><span class="tag">OPEN</span><span>Input above 0 dBFS into Character: −24 to −38 dB at +12 dBFS, though the harmonics match within about 1 dB.</span></li>
+        <li><span class="tag">OPEN</span><span>Not measured yet: 44.1 and 96 kHz, and real music.</span></li>
+      </ul>
+    </section>
+
+    <section id="installing">
+      <h2>INSTALLING</h2>
+      <p class="text">Download the zip for your system from the <a href="https://github.com/sebastianmattar/good-knob/releases/latest">latest release</a>. The builds are not code-signed yet.</p>
+      <ol class="steps">
+        <li><strong>macOS:</strong> copy <code>Good Knob.vst3</code> into <code>~/Library/Audio/Plug-Ins/VST3</code> and <code>Good Knob.component</code> into <code>~/Library/Audio/Plug-Ins/Components</code>. macOS blocks unsigned plugins at first; clear the download flag, then restart your DAW:</li>
+      </ol>
+      <pre>xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"Good Knob.vst3"
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/"Good Knob.component"</pre>
+      <ol class="steps" start="2">
+        <li><strong>Windows:</strong> copy the <code>Good Knob.vst3</code> folder into <code>C:\Program Files\Common Files\VST3</code>. Windows may warn before running the unsigned app.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>BUILDING FROM SOURCE</h2>
+      <p class="text">You need CMake 3.25 or newer, a C++20 compiler and Git. JUCE is downloaded during the first configure.</p>
+      <pre>git clone https://github.com/sebastianmattar/good-knob.git
+cd good-knob
+cmake -S plugin -B plugin/build -DCMAKE_BUILD_TYPE=Release
+cmake --build plugin/build --config Release</pre>
+    </section>
+
+    <section>
+      <h2>LICENCE</h2>
+      <p class="text">Good Knob is free software under the GNU Affero General Public License v3. It is built with <a href="https://juce.com">JUCE</a>, used under the AGPLv3, and its fonts are under the SIL Open Font License.</p>
+    </section>
+
+    <footer>
+      <span>Made by Sebastian Mattar</span>
+      <a href="https://github.com/sebastianmattar/good-knob">github.com/sebastianmattar/good-knob</a>
+    </footer>
+  </main>
+</div>
+</body>
+</html>

@@ -272,6 +272,8 @@ A fixed 960 x 600 canvas at 8:5, scaled as a whole between 75% and 200% (a size 
 
 For the web page: keep the 24px gutter, the 6px board gap and the 10px leaf inset; below roughly 960px the rail should stack boards vertically in chain order rather than shrink them.
 
+**The web page** (`docs/index.html`, GitHub Pages) is a printed datasheet in this world: a 460px spec column (wordmark, DATASHEET line, a Literata lede, DOWNLOAD as an ink block beside an outlined SOURCE, ruled CONTROLS and PERFORMANCE tables) behind one 1.5px ink column rule, then a reading column of numbered figures (FIG. 1 is the window) and ruled tables. Section heads are 17px ink caps under a full-width 1.5px ink rule; table rules are ink at 18%; explanatory sentences are Literata, numbers Overpass Mono. Stage hues appear only inside figures. Below 1000px the spec column stacks on top; below 640px each figure switches to its narrow, stacked variant (`docs/diagrams/*-narrow.png`, drawn by `measure/make_diagrams.py`) and the null table stacks name and value over the note.
+
 ## Elevation & Depth
 
 Flat paper with exactly one depth device. Boards, tabs and the ground are flat colour. Each acetate leaf casts one short hard shadow: a 2px down-right offset of its board hue darkened (no blur). The two punched holes show the board through, with the same darkened hue as an inner rim at the upper left. The bypassed leaf has no lift; it lies face down (see Components).
