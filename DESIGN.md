@@ -146,6 +146,16 @@ components:
   size-segment-selected:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.milk}"
+  mode-segment:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    typography: "{typography.key}"
+    rounded: "{rounded.none}"
+    width: "72px"
+    height: "24px"
+  mode-segment-selected:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.milk}"
   ink-button:
     backgroundColor: "transparent"
     textColor: "{colors.ink}"

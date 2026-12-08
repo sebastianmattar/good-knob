@@ -96,6 +96,20 @@ int main (int argc, char** argv)
     save (*ed, dir.getChildFile ("bypassed-over-2x.png"), 2.0f);
     setParam (proc, params::eqBypass, 0.0f); setParam (proc, params::limiterBypass, 0.0f);
 
+    // The limiter switched to Clean by clicking its segment, which then holds keyboard focus.
+    // The segment lights only through the parameter, so the capture shows the round trip.
+    if (auto* m = dynamic_cast<juce::Button*> (findByTitle (content, "Limiter mode Clean")))
+    {
+        ed->addToDesktop (0); ed->setVisible (true);
+        m->triggerClick();
+        m->grabKeyboardFocus();
+        pump (proc, feed, 150);
+        std::cout << "limiter_mode after clicking Clean: " << proc.apvts.getParameter (params::limiterMode)->getCurrentValueAsText() << "\n";
+        save (*ed, dir.getChildFile ("mode-clean-focus-2x.png"), 2.0f);
+        ed->removeFromDesktop();
+    }
+    setParam (proc, params::limiterMode, 0.0f);
+
     // Keyboard focus on the Character knob.
     if (auto* k = findByTitle (content, "Character amount"))
     {

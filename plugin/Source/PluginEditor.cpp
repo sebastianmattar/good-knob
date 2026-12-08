@@ -69,6 +69,8 @@ constexpr int boardTop = 98, boardBottom = 576, panelTop = 60;
 // Rows every board shares, so knobs, meters and bypasses line up along the chain.
 constexpr int rowCaption = 140, rowKnob = 158, rowMeterCaption = 312, meterTop = 330, meterBottom = 488,
               rowNames = 492, rowReadout = 507, rowFoot = 532, footH = 26;
+// The limiter's mode switch: between its drive value and its meter, level with Character's amount value.
+constexpr int rowMode = 276, modeH = 24;
 constexpr int eqTop[] = { 140, 262, 384 };
 
 Rectangle<int> boardRect (int s) { return { boardX[s], boardTop, boardW[s], boardBottom - boardTop }; }
@@ -234,6 +236,24 @@ struct SizeButton final : juce::Button
     }
 };
 
+// One segment of the limiter's mode switch: abutting ink-outlined segments like the size
+// control's, in key type because the modes are names, not numbers.
+struct ModeButton final : juce::Button
+{
+    ModeButton (const String& name, int i) : Button (name), index (i) { setWantsKeyboardFocus (true); }
+    const int index;   // the Limiter Mode choice this segment selects
+    void paintButton (Graphics& g, bool over, bool down) override
+    {
+        auto r = getLocalBounds().toFloat();
+        const bool on = getToggleState() || down;
+        if (on || over) { g.setColour (on ? ink : ink.withAlpha (0.1f)); g.fillRect (r); }
+        g.setColour (ink); g.drawRect (r, 1.5f);
+        g.setColour (on ? milk : ink); g.setFont (capsFont (13.0f));
+        g.drawText (getButtonText().toUpperCase(), r, Justification::centred);
+        if (hasKeyboardFocus (false)) focusRing (g, r.reduced (3.5f), on ? milk : ink);
+    }
+};
+
 // The Measured panel's index tab, in the header. It rises like a stage tab and, when open,
 // reaches down to join its violet board.
 struct MeasuredTab final : juce::Button
@@ -366,6 +386,29 @@ public:
         knob (params::character, sCharacter, "AMOUNT", "", "Character amount", 116, 30, 22, rowKnob, amount);
         bypass (params::characterBypass, sCharacter);
         knob (params::limiterDrive, sLimiter, "INPUT GAIN", "", "Limiter input gain", 84, 22, 16, rowKnob, drive);
+        {
+            // Fitted | Clean, as wide as the bypass key below and sharing their middle edge
+            const auto leaf = leafRect (sLimiter);
+            const int x = leaf.getX() + 16, half = (leaf.getWidth() - 32) / 2;
+            const char* const names[] = { "Fitted", "Clean" };
+            const char* const about[] = { "The limiter as measured: loud and punchy",
+                                          "Steady on bass, no tail after a hit, true peaks at or below â" "0.1 dBTP" };
+            for (int i = 0; i < 2; ++i)
+            {
+                auto& m = *modes.emplace_back (std::make_unique<ModeButton> (names[i], i));
+                m.setTitle (String ("Limiter mode ") + names[i]);
+                m.setDescription (String::fromUTF8 (about[i]));
+                m.setBounds (x + i * half, rowMode, half + (i == 0 ? 1 : 0), modeH);
+                m.setExplicitFocusOrder (order++);
+                m.onClick = [this, i] { modeAttachment->setValueAsCompleteGesture ((float) i); };
+                addAndMakeVisible (m);
+            }
+            modeAttachment = std::make_unique<juce::ParameterAttachment> (*v.getParameter (params::limiterMode), [this] (float value)
+            {
+                for (auto& m : modes) m->setToggleState (juce::roundToInt (value) == m->index, juce::dontSendNotification);
+            });
+            modeAttachment->sendInitialUpdate();
+        }
         bypass (params::limiterBypass, sLimiter);
         knob (params::outputGain, sOut, "GAIN", "", "Output gain", 72, 22, 15, rowKnob, gain);
 
@@ -513,6 +556,11 @@ private:
             k->s.setAlpha (leafStep[k->stage] == 1 ? 0.0f : leafStep[k->stage] == 2 ? faceDownAlpha : 1.0f);
         }
         for (auto& b : bypasses) b->b.setVisible (controls);
+        for (auto& m : modes)
+        {
+            m->setVisible (controls);
+            m->setAlpha (leafStep[sLimiter] == 1 ? 0.0f : leafStep[sLimiter] == 2 ? faceDownAlpha : 1.0f);
+        }
         backButton.setVisible (panelStep == 2);
     }
     void setInfo (bool open)
@@ -536,6 +584,7 @@ private:
         focusStage = -1;
         for (auto& k : knobs) if (c == &k->s || (c != nullptr && k->s.isParentOf (c))) focusStage = k->stage;
         for (auto& b : bypasses) if (c == &b->b) focusStage = b->stage;
+        for (auto& m : modes) if (c == m.get()) focusStage = sLimiter;
         updateActive();
     }
     void updateActive()
@@ -764,7 +813,7 @@ private:
         const Row rows[] = {
             { "Bypass path", "\xe2\x88\x92" "127 dB", "Latency and fractional delay." },
             { "EQ", "\xe2\x88\x92" "124 to \xe2\x88\x92" "128 dB", "Each band, across \xc2\xb1" "6 dB." },
-            { "Limiter", "\xe2\x88\x92" "107 dB", "Default drive. At +12 dB: \xe2\x88\x92" "98 dB on tones, \xe2\x88\x92" "51 dB on noise." },
+            { "Limiter", "\xe2\x88\x92" "107 dB", "Fitted mode, default drive. At +12 dB: \xe2\x88\x92" "98 dB on tones, \xe2\x88\x92" "51 dB on noise." },
             { "Character", "\xe2\x88\x92" "48 to \xe2\x88\x92" "61 dB", "Four test renders. Each amount, 0 to 200\xc2\xa0%: \xe2\x88\x92" "56 to\xc2\xa0\xe2\x88\x92" "61\xc2\xa0" "dB." },
         };
         int y = 132;
@@ -805,6 +854,8 @@ private:
     std::vector<std::unique_ptr<Knob>> knobs;
     std::vector<std::unique_ptr<Bypass>> bypasses;
     std::vector<std::unique_ptr<SizeButton>> sizes;
+    std::vector<std::unique_ptr<ModeButton>> modes;
+    std::unique_ptr<juce::ParameterAttachment> modeAttachment;
     MeasuredTab measuredTab;
     InkButton backButton { "Back to controls" };
 

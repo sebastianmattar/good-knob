@@ -146,6 +146,16 @@ components:
   size-segment-selected:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.milk}"
+  mode-segment:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    typography: "{typography.key}"
+    rounded: "{rounded.none}"
+    width: "72px"
+    height: "24px"
+  mode-segment-selected:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.milk}"
   ink-button:
     backgroundColor: "transparent"
     textColor: "{colors.ink}"
@@ -259,7 +269,7 @@ A fixed 960 x 600 canvas at 8:5, scaled as a whole between 75% and 200% (segment
 - **Header** (0 to 60px): wordmark at the 24px gutter, size segments and the Measured tab at the right.
 - **Tab rail** (above the boards, from y 60): five stage tabs, stepped up toward Character (28 / 32 / 38 / 32 / 28px tall). Ink arrows (1.5px, 7px heads) run from each tab's shoulder to the next board, 12px above the board tops.
 - **Boards** (y 98 to 576): widths 118 / 196 / 260 / 196 / 118 with 6px gaps inside the 24px gutter. Character is the widest board and carries the largest knob (116px). Leaves inset 10px from their board; the Measured panel's leaf insets 14px.
-- **Shared rows**: every board places caption, knob, meter caption, meter (158px tall), names, readout and bypass foot on the same y lines, so the chain reads as one row of instruments.
+- **Shared rows**: every board places caption, knob, meter caption, meter (158px tall), names, readout and bypass foot on the same y lines, so the chain reads as one row of instruments. One extra row, at y 276 to 300, holds the Limiter's mode segments: no existing row could take a 24px control there, so it sits in the controls zone between the drive value and the meter caption, level with Character's amount value.
 
 **The Shared Rows Rule.** Controls, meters, readouts and bypass keys sit on the same horizontal rows across all boards. A new stage element takes an existing row before it invents one.
 
@@ -306,6 +316,11 @@ Everything is rectangular with square corners: boards, leaves, bypass keys, size
 ### Size Segments
 - **Style:** four abutting 39 x 24px ink-outlined segments, mono labels.
 - **Selected / Pressed:** ink fill, milk label. **Hover:** ink at 10%. **Focus:** inner ring, milk on the selected segment.
+
+### Mode Segments
+- **Use:** the Limiter's mode, FITTED or CLEAN, on its leaf in the mode row.
+- **Style:** two abutting 72 x 24px ink-outlined segments sharing their middle edge, together exactly as wide as the bypass key below. Key type in caps, because the modes are names, not numbers (the size segments are mono).
+- **Selected / Pressed / Hover / Focus:** as the size segments. Face down, they dim with the leaf and stay live, like the knobs.
 
 ### Measured Tab and Panel
 - **Tab:** violet, milk label, left-sloped shoulder. Hover rises 6px in two steps; open, it extends down to join its board.

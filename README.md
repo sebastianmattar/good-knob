@@ -19,8 +19,9 @@ or copied; the name, UI and code are our own.
 | Limiter Input Gain | 0–12 dB | 5 dB |
 | Limiter Mode | Fitted, Clean | Fitted |
 
-EQ, Character and Limiter each have their own bypass. In your DAW's automation lanes,
-Character shows as 0–1 (0.5 = 100 %).
+EQ, Character and Limiter each have their own bypass. Limiter Mode is the FITTED | CLEAN
+switch on the Limiter board. In your DAW's automation lanes, Character shows as 0–1
+(0.5 = 100 %).
 
 ## Using Good Knob
 
@@ -135,7 +136,9 @@ match the Clean mode, so switching modes never shifts the timing.
 ## Status
 
 Version 0.1.0, in development. There are no release builds yet, so build from source.
-The plugin window is still JUCE's generic slider editor; a designed window is in progress.
+The plugin window shows the whole chain at once: a board per stage with its controls, level and
+gain-reduction meters, and the Limiter Mode switch, plus a Measured panel that lists how
+closely each stage nulls. It scales from 75 to 200 %.
 The macOS builds pass Apple's AU validation (auval) and pluginval at strictness 10. The
 build workflow (`.github/workflows/build.yml`) also builds and validates Windows (VST3,
 Standalone), but no Windows build has been tried in a DAW yet.
