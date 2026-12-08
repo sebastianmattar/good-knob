@@ -3,7 +3,7 @@
 # zipped builds as workflow artifacts. A tag vX.Y.Z (matching the version in
 # plugin/CMakeLists.txt) also publishes them as a GitHub release.
 #
-# The builds are not code-signed or notarized yet: see "Installing" in README.md.
+# macOS builds are signed ad hoc, not notarized: see "Installing" in README.md.
 
 name: Build
 
@@ -60,6 +60,17 @@ jobs:
 
       - name: Build
         run: cmake --build build --config Release --parallel
+
+      # Each bundle signed ad hoc as a whole, after the build has added everything to it
+      # (moduleinfo.json, the icon); unsigned or broken seals make macOS call them damaged.
+      # Not notarized: users still clear the download flag (README, Installing).
+      - name: Sign (ad hoc)
+        if: runner.os == 'macOS'
+        run: |
+          for b in "VST3/Good Knob.vst3" "AU/Good Knob.component" "Standalone/Good Knob.app"; do
+            codesign --force --deep --sign - "build/GoodKnob_artefacts/Release/$b"
+            codesign --verify --deep --strict --verbose=2 "build/GoodKnob_artefacts/Release/$b"
+          done
 
       - name: pluginval
         run: |
@@ -119,4 +130,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" dist/*.zip \
             --repo "$GITHUB_REPOSITORY" \
             --title "Good Knob ${GITHUB_REF_NAME#v}" \
-            --notes "Builds for macOS (VST3, AU, Standalone; Apple Silicon and Intel) and Windows (VST3, Standalone). They are not code-signed yet: see Installing in the README."
+            --notes "Builds for macOS (VST3, AU, Standalone; Apple Silicon and Intel) and Windows (VST3, Standalone). The macOS builds are signed ad hoc but not notarized, and the Windows builds are unsigned: see Installing in the README."

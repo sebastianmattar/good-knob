@@ -177,7 +177,7 @@ Still open:
 
 ## Status
 
-Version 0.1.0, the first release, still in development. Download it from the
+Version 0.1.1, still in development. Download it from the
 [Releases page](https://github.com/sebastianmattar/good-knob/releases), or build from source.
 The plugin window (above) shows the whole chain at once: a board per stage with its controls,
 level and gain-reduction meters, and the Limiter Mode switch. It scales from 75 to 200 %.
@@ -189,15 +189,24 @@ Standalone), but no Windows build has been tried in a DAW yet.
 
 Each release on the [Releases page](https://github.com/sebastianmattar/good-knob/releases) has
 a zip for macOS (VST3, AU and Standalone, for Apple Silicon and Intel) and one for Windows
-(VST3 and Standalone). The builds are not code-signed yet.
+(VST3 and Standalone).
 
-- **macOS:** copy `Good Knob.vst3` into `~/Library/Audio/Plug-Ins/VST3` and
-  `Good Knob.component` into `~/Library/Audio/Plug-Ins/Components`. Because the builds are
-  unsigned, macOS blocks them at first; clear the download flag with
-  `xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"Good Knob.vst3"` (and the
-  same for the `.component` and the app), then restart your DAW.
-- **Windows:** copy the `Good Knob.vst3` folder into `C:\Program Files\Common Files\VST3`.
-  Windows may warn before running the unsigned Standalone app.
+**macOS.** The builds are signed ad hoc but not notarized by Apple, so macOS blocks them until
+you clear the flag it puts on downloaded files. Unzip, then in Terminal, from the unzipped folder:
+
+```
+mkdir -p ~/Library/Audio/Plug-Ins/VST3 ~/Library/Audio/Plug-Ins/Components
+cp -R "Good Knob.vst3" ~/Library/Audio/Plug-Ins/VST3/
+cp -R "Good Knob.component" ~/Library/Audio/Plug-Ins/Components/
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"Good Knob.vst3" ~/Library/Audio/Plug-Ins/Components/"Good Knob.component"
+```
+
+Then restart your DAW, or rescan its plugins. If Logic doesn't list the AU, run
+`killall -9 AudioComponentRegistrar` and open Logic again. For the Standalone app, move
+`Good Knob.app` to Applications and run `xattr -dr com.apple.quarantine "/Applications/Good Knob.app"`.
+
+**Windows.** Copy the `Good Knob.vst3` folder into `C:\Program Files\Common Files\VST3`. The
+builds are unsigned, so Windows may warn before running the Standalone app.
 
 ## Building
 

@@ -105,13 +105,13 @@ footer { margin-top: 64px; padding-top: 14px; border-top: 1.5px solid var(--ink)
   <aside class="spec">
     <div class="spec-inner">
       <h1>GOOD KNOB</h1>
-      <p class="meta">DATASHEET · v0.1.0 · AGPL-3.0</p>
+      <p class="meta">DATASHEET · v0.1.1 · AGPL-3.0</p>
       <p class="lede">A free mix-bus processor whose sound is fitted, stage by stage, to a commercial one by measurement alone: test signals in, outputs compared, nothing copied.</p>
       <div class="actions">
-        <a class="btn" href="https://github.com/sebastianmattar/good-knob/releases/latest">DOWNLOAD v0.1.0</a>
+        <a class="btn" href="https://github.com/sebastianmattar/good-knob/releases/latest">DOWNLOAD v0.1.1</a>
         <a class="btn2" href="https://github.com/sebastianmattar/good-knob">SOURCE</a>
       </div>
-      <p class="fine">macOS: VST3, AU, app (Apple Silicon and Intel)<br>Windows: VST3, app · Builds are unsigned: see <a href="#installing">Installing</a></p>
+      <p class="fine">macOS: VST3, AU, app (Apple Silicon and Intel)<br>Windows: VST3, app · Not notarized: see <a href="#installing">Installing</a></p>
 
       <h2>CONTROLS</h2>
       <table>
@@ -194,15 +194,14 @@ footer { margin-top: 64px; padding-top: 14px; border-top: 1.5px solid var(--ink)
 
     <section id="installing">
       <h2>INSTALLING</h2>
-      <p class="text">Download the zip for your system from the <a href="https://github.com/sebastianmattar/good-knob/releases/latest">latest release</a>. The builds are not code-signed yet.</p>
-      <ol class="steps">
-        <li><strong>macOS:</strong> copy <code>Good Knob.vst3</code> into <code>~/Library/Audio/Plug-Ins/VST3</code> and <code>Good Knob.component</code> into <code>~/Library/Audio/Plug-Ins/Components</code>. macOS blocks unsigned plugins at first; clear the download flag, then restart your DAW:</li>
-      </ol>
-      <pre>xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"Good Knob.vst3"
-xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/"Good Knob.component"</pre>
-      <ol class="steps" start="2">
-        <li><strong>Windows:</strong> copy the <code>Good Knob.vst3</code> folder into <code>C:\Program Files\Common Files\VST3</code>. Windows may warn before running the unsigned app.</li>
-      </ol>
+      <p class="text">Download the zip for your system from the <a href="https://github.com/sebastianmattar/good-knob/releases/latest">latest release</a> and unzip it.</p>
+      <p class="text"><strong>macOS.</strong> The builds are signed ad hoc but not notarized by Apple, so macOS blocks them until you clear the flag it puts on downloaded files. In Terminal, from the unzipped folder:</p>
+      <pre>mkdir -p ~/Library/Audio/Plug-Ins/VST3 ~/Library/Audio/Plug-Ins/Components
+cp -R "Good Knob.vst3" ~/Library/Audio/Plug-Ins/VST3/
+cp -R "Good Knob.component" ~/Library/Audio/Plug-Ins/Components/
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"Good Knob.vst3" ~/Library/Audio/Plug-Ins/Components/"Good Knob.component"</pre>
+      <p class="text">Then restart your DAW, or rescan its plugins. If Logic doesn't list the AU, run <code>killall -9 AudioComponentRegistrar</code> and open Logic again. For the Standalone app, move <code>Good Knob.app</code> to Applications and run <code>xattr -dr com.apple.quarantine "/Applications/Good Knob.app"</code>.</p>
+      <p class="text"><strong>Windows.</strong> Copy the <code>Good Knob.vst3</code> folder into <code>C:\Program Files\Common Files\VST3</code>. The builds are unsigned, so Windows may warn before running the Standalone app.</p>
     </section>
 
     <section>
