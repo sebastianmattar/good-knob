@@ -1,0 +1,6 @@
+# Written by Impeccable: local runtime state, never committed.
+# Except the window review captures (PNG), which are kept in the repository (decided 2026-12-08),
+# and this file, so the rule travels with the repository.
+*
+!*.png
+!.gitignore
