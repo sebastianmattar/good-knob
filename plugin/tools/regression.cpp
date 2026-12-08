@@ -1,6 +1,8 @@
 // Regression test for Good Knob's sound: a fixed, generated test signal through the processor
 // at several settings, compared with stored outputs of this plugin itself (plugin/tests/golden).
-// `check` also makes sure Compare A | B survives saving and loading the plugin's state.
+// `check` also makes sure Compare A | B survives saving and loading the plugin's state, that
+// undo and redo step through the window's changes, and that integrated loudness gates as
+// BS.1770 says (EBU Tech 3341, test 4).
 // Usage: gkregress check <goldenDir>   exit 1 when any case drifts above the tolerance
 //        gkregress write <goldenDir>   after an intentional change to the sound
 #include "PluginProcessor.h"
@@ -103,6 +105,74 @@ bool compareSetsRoundTrip()
               << (loaded ? "ok" : "wrong") << ", switch back " << (switched ? "ok" : "wrong") << ", copy " << (copied ? "ok" : "wrong") << "\n";
     return loaded && switched && copied;
 }
+// Undo and redo: changes made with gestures (as the window makes them) are steps, an A/B
+// switch is a step, and automation, Bypass and quick repeats on one control are not steps.
+bool undoRedo()
+{
+    GoodKnobProcessor p;
+    auto gesture = [&p] (const char* id, float v)
+    {
+        auto* q = p.apvts.getParameter (id);
+        q->beginChangeGesture();
+        q->setValueNotifyingHost (q->convertTo0to1 (v));
+        q->endChangeGesture();
+    };
+    auto get = [&p] (const char* id) { return p.apvts.getRawParameterValue (id)->load(); };
+    auto near = [] (float x, float y) { return std::abs (x - y) < 1e-4f; };
+    gesture (params::eqMid, 1.0f);
+    gesture (params::eqMid, 2.0f);                  // within a second of the first: the same step
+    gesture (params::eqLow, 3.0f);                  // A
+    p.selectCompareSlot (1);
+    gesture (params::eqLow, -2.0f);                 // B
+    auto* amount = p.apvts.getParameter (params::character);
+    amount->setValueNotifyingHost (0.75f);          // automation: no gesture
+    gesture (params::bypass, 1.0f);                 // for listening: not a step
+
+    p.history.undo();
+    const bool inB = p.compareSlot() == 1 && near (get (params::eqLow), 3.0f);
+    p.history.undo();
+    const bool backToA = p.compareSlot() == 0 && near (get (params::eqLow), 3.0f);
+    p.history.undo();
+    p.history.undo();
+    const bool first = near (get (params::eqLow), 0.0f) && near (get (params::eqMid), 0.0f) && ! p.history.canUndo();
+    for (int i = 0; i < 4; ++i) p.history.redo();
+    const bool redone = p.compareSlot() == 1 && near (get (params::eqLow), -2.0f) && near (get (params::eqMid), 2.0f)
+                     && ! p.history.canRedo();
+    const bool untouched = near (amount->getValue(), 0.75f) && get (params::bypass) > 0.5f;
+    const bool ok = inB && backToA && first && redone && untouched;
+    std::cout << (ok ? "ok    " : "FAIL  ") << "undo and redo: across A | B " << (inB && backToA ? "ok" : "wrong")
+              << ", to the start " << (first ? "ok" : "wrong") << ", redo " << (redone ? "ok" : "wrong")
+              << ", automation and Bypass left alone " << (untouched ? "ok" : "wrong") << "\n";
+    return ok;
+}
+
+// EBU Tech 3341, test 4: a 1 kHz stereo sine at -72, -36, -23, -36 and -72 dBFS for 10, 10, 20,
+// 10 and 10 s reads -23.0 +/- 0.1 LUFS integrated: the gates drop all but the -23 dBFS part.
+bool integratedLoudness()
+{
+    bs1770::ShortTermLoudness meter;
+    bs1770::IntegratedLoudness integrated;
+    meter.prepare (sampleRate);
+    integrated.reset();
+    const std::pair<double, double> parts[] = { { -72.0, 10.0 }, { -36.0, 10.0 }, { -23.0, 20.0 }, { -36.0, 10.0 }, { -72.0, 10.0 } };
+    double phase = 0.0;
+    for (auto [db, seconds] : parts)
+    {
+        const double a = std::pow (10.0, db / 20.0);
+        for (int i = 0; i < (int) (seconds * sampleRate); ++i)
+        {
+            const double x = a * std::sin (phase);
+            phase = std::fmod (phase + 2.0 * juce::MathConstants<double>::pi * 1000.0 / sampleRate, 2.0 * juce::MathConstants<double>::pi);
+            meter.push (x, x);
+            if (meter.takeUpdate()) integrated.add (meter.momentaryMeanSquare());
+        }
+    }
+    const double l = integrated.lufs();
+    const bool ok = std::abs (l + 23.0) <= 0.1;
+    std::cout << (ok ? "ok    " : "FAIL  ") << "integrated loudness: EBU Tech 3341 test 4 reads " << juce::String (l, 2)
+              << " LUFS (-23.0 +/- 0.1)\n";
+    return ok;
+}
 } // namespace
 
 int main (int argc, char** argv)
@@ -159,6 +229,8 @@ int main (int argc, char** argv)
     {
         std::cout << (failed == 0 ? "all cases match" : juce::String (failed) + " case(s) drifted") << "\n";
         failed += compareSetsRoundTrip() ? 0 : 1;
+        failed += undoRedo() ? 0 : 1;
+        failed += integratedLoudness() ? 0 : 1;
     }
     return failed == 0 ? 0 : 1;
 }

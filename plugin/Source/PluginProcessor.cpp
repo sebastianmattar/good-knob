@@ -87,6 +87,15 @@ void GoodKnobProcessor::process (juce::AudioBuffer<float>& buffer, bool hostBypa
     if (buffer.getNumChannels() < 2 || n == 0)
         return;
 
+    // integrated loudness measures from the start of playback, or from a click on the readouts
+    bool playing = false;
+    if (auto* head = getPlayHead())
+        if (const auto position = head->getPosition())
+            playing = position->getIsPlaying();
+    if ((playing && ! wasPlaying) || restartPending.exchange (false))
+        restartIntegrated();
+    wasPlaying = playing;
+
     if (resetPending.exchange (false))
     {
         eq.reset();
@@ -226,7 +235,20 @@ void GoodKnobProcessor::processChunk (float* left, float* right, int n)
     }
     raise (meters.outTruePeak, truePeak);
     if (outLoudness.takeUpdate())
+    {
         meters.outLufs.store ((float) outLoudness.lufs(), std::memory_order_relaxed);
+        outIntegrated.add (outLoudness.momentaryMeanSquare());
+        meters.outIntegrated.store ((float) outIntegrated.lufs(), std::memory_order_relaxed);
+    }
+}
+
+void GoodKnobProcessor::restartIntegrated()
+{
+    inIntegrated.reset();
+    outIntegrated.reset();
+    meters.inIntegrated.store (-HUGE_VALF, std::memory_order_relaxed);
+    meters.outIntegrated.store (-HUGE_VALF, std::memory_order_relaxed);
+    meters.restarts.fetch_add (1, std::memory_order_relaxed);
 }
 
 void GoodKnobProcessor::applyMatch (float* left, float* right, const float* dryLeft, const float* dryRight, int n)
@@ -237,6 +259,12 @@ void GoodKnobProcessor::applyMatch (float* left, float* right, const float* dryL
         dryLoudness.push (dryLeft[i], dryRight[i]);
         wetLoudness.push (left[i], right[i]);
         const bool wetBlock = wetLoudness.takeUpdate(), dryBlock = dryLoudness.takeUpdate();   // they keep step
+        if (dryBlock)   // the In readouts: the input, as the bypass plays it
+        {
+            meters.inLufs.store ((float) dryLoudness.lufs(), std::memory_order_relaxed);
+            inIntegrated.add (dryLoudness.momentaryMeanSquare());
+            meters.inIntegrated.store ((float) inIntegrated.lufs(), std::memory_order_relaxed);
+        }
         if (wetBlock && dryBlock)
         {
             // held through silence, where loudness says nothing
@@ -286,9 +314,11 @@ juce::ValueTree GoodKnobProcessor::captureSlot()
     return t;
 }
 
-// as gestures, so the host records the change like a move of each control
+// as gestures, so the host records the change like a move of each control (but the undo
+// history doesn't: the switch is one step of its own)
 void GoodKnobProcessor::applySlot (const juce::ValueTree& t)
 {
+    const SettingsHistory::Replaying replaying (history);
     for (auto* id : slotParams)
     {
         if (! t.hasProperty (id)) continue;
@@ -301,7 +331,7 @@ void GoodKnobProcessor::applySlot (const juce::ValueTree& t)
     }
 }
 
-void GoodKnobProcessor::selectCompareSlot (int s)
+void GoodKnobProcessor::switchSlot (int s)
 {
     juce::ValueTree other;
     {
@@ -314,10 +344,46 @@ void GoodKnobProcessor::selectCompareSlot (int s)
     if (other.isValid()) applySlot (other);
 }
 
+// Undoing a switch switches back, which restores both sets as they were.
+struct GoodKnobProcessor::SlotSwitch final : juce::UndoableAction
+{
+    SlotSwitch (GoodKnobProcessor& p, int f, int t) : proc (p), from (f), to (t) {}
+    bool perform() override { proc.switchSlot (to); return true; }
+    bool undo() override { proc.switchSlot (from); return true; }
+    GoodKnobProcessor& proc;
+    const int from, to;
+};
+
+struct GoodKnobProcessor::SlotCopy final : juce::UndoableAction
+{
+    explicit SlotCopy (GoodKnobProcessor& p) : proc (p) {}
+    bool perform() override
+    {
+        const juce::ScopedLock sl (proc.slotLock);
+        replaced = proc.storedSlot;
+        proc.storedSlot = proc.captureSlot();
+        return true;
+    }
+    bool undo() override
+    {
+        const juce::ScopedLock sl (proc.slotLock);
+        proc.storedSlot = replaced;
+        return true;
+    }
+    GoodKnobProcessor& proc;
+    juce::ValueTree replaced;
+};
+
+void GoodKnobProcessor::selectCompareSlot (int s)
+{
+    const int from = compareSlot();
+    if (s == from) return;
+    history.perform (std::make_unique<SlotSwitch> (*this, from, s), s == 0 ? "Switch to A" : "Switch to B");
+}
+
 void GoodKnobProcessor::copyToOtherSlot()
 {
-    const juce::ScopedLock sl (slotLock);
-    storedSlot = captureSlot();
+    history.perform (std::make_unique<SlotCopy> (*this), compareSlot() == 0 ? "Copy to B" : "Copy to A");
 }
 
 juce::AudioProcessorEditor* GoodKnobProcessor::createEditor()
@@ -351,6 +417,7 @@ void GoodKnobProcessor::setStateInformation (const void* data, int sizeInBytes)
         }
         state.removeChild (state.getChildWithName (slotType), nullptr);
         apvts.replaceState (state);
+        history.clearLater();   // the steps were of another state
     }
 }
 

@@ -8,9 +8,13 @@ namespace
 struct Feed   // representative meter activity, re-fed every few milliseconds like the audio thread would
 {
     float inDb = -9.0f, outDb = -1.4f, gr[3] { 2.2f, 3.6f, 1.1f }, lim = 1.8f, lufs = -9.4f, truePeak = -0.6f, match = 0.0f;
+    float inLufs = -12.4f, inIntegrated = -13.1f, outIntegrated = -10.2f;
     void apply (GoodKnobProcessor& p) const
     {
         p.meters.outLufs = lufs;
+        p.meters.inLufs = inLufs;
+        p.meters.inIntegrated = inIntegrated;
+        p.meters.outIntegrated = outIntegrated;
         p.meters.outTruePeak = juce::Decibels::decibelsToGain (truePeak);
         p.meters.matchDb = match;
         p.meters.inPeak[0] = juce::Decibels::decibelsToGain (inDb);
@@ -210,6 +214,17 @@ int main (int argc, char** argv)
         save (*ed, dir.getChildFile ("copied-focus-2x.png"), 2.0f);
         ed->removeFromDesktop();
     }
+
+    // The In readouts' tooltip (right of the In board), and the undo key's, which names the
+    // last step (the switch to B above, and the copy).
+    juce::Component::unfocusAllComponents();
+    hover (content, { 5.0f, 5.0f });
+    pump (proc, feed, 100);
+    showTip (content, "Input loudness");
+    save (*ed, dir.getChildFile ("in-readouts-tip-2x.png"), 2.0f);
+    showTip (content, "Undo");
+    save (*ed, dir.getChildFile ("undo-tip-2x.png"), 2.0f);
+    hideTips (content);
 
     // Smallest and largest window sizes.
     ed->setSize (720, 450);  pump (proc, feed, 60); save (*ed, dir.getChildFile ("window-75pct-2x.png"), 2.0f);

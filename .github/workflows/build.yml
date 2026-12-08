@@ -1,6 +1,7 @@
 # Builds Good Knob for macOS (VST3, AU, CLAP, Standalone; universal arm64 + x86_64), Windows
 # and Linux (VST3, CLAP, Standalone), validates the plugins with pluginval and clap-validator
-# (and auval on macOS), and keeps the zipped builds as workflow artifacts. A tag vX.Y.Z (matching the version in
+# (and auval on macOS), builds and test-installs the macOS and Windows installers, and keeps
+# the zips and installers as workflow artifacts. A tag vX.Y.Z (matching the version in
 # plugin/CMakeLists.txt) also publishes them as a GitHub release.
 #
 # macOS builds are signed ad hoc, not notarized: see "Installing" in README.md.
@@ -151,11 +152,52 @@ jobs:
               cp -R "VST3/Good Knob.vst3" "CLAP/Good Knob.clap" "Standalone/Good Knob" "$GITHUB_WORKSPACE/dist/$out/"
               cd "$GITHUB_WORKSPACE/dist" && zip -qry "$out.zip" "$out" ;;
           esac
+          rm -rf "$GITHUB_WORKSPACE/dist/$out"
+
+      # The installers (packaging/): a .pkg for macOS and an Inno Setup installer for Windows.
+      - name: Installer
+        if: runner.os != 'Linux'
+        run: |
+          version=${{ steps.version.outputs.version }}
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            packaging/macos/make-pkg.sh "$version" build/GoodKnob_artefacts/Release "dist/Good-Knob-$version-macOS.pkg"
+          else
+            iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+            [[ -x "$iscc" ]] || choco install innosetup -y --no-progress > /dev/null
+            MSYS_NO_PATHCONV=1 "$iscc" /Q "/DVersion=$version" "/DSource=$(cygpath -w "$PWD/build/GoodKnob_artefacts/Release")" \
+              "/O$(cygpath -w "$PWD/dist")" packaging/windows/GoodKnob.iss
+          fi
+
+      # Each installer installed on the runner, as a user would, and the files checked; the
+      # Windows one is uninstalled again too.
+      - name: Test the installer
+        if: runner.os != 'Linux'
+        run: |
+          version=${{ steps.version.outputs.version }}
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            sudo installer -pkg "dist/Good-Knob-$version-macOS.pkg" -target /
+            for b in "/Library/Audio/Plug-Ins/VST3/Good Knob.vst3" "/Library/Audio/Plug-Ins/Components/Good Knob.component" \
+                     "/Library/Audio/Plug-Ins/CLAP/Good Knob.clap" "/Applications/Good Knob.app"; do
+              codesign --verify --deep --strict "$b" && echo "installed: $b"
+            done
+          else
+            MSYS_NO_PATHCONV=1 "dist/Good-Knob-$version-Windows-Setup.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+            files=("/c/Program Files/Common Files/VST3/Good Knob.vst3/Contents/x86_64-win/Good Knob.vst3"
+                   "/c/Program Files/Common Files/CLAP/Good Knob.clap" "/c/Program Files/Good Knob/Good Knob.exe")
+            for f in "${files[@]}"; do test -f "$f" && echo "installed: $f"; done
+            MSYS_NO_PATHCONV=1 "/c/Program Files/Good Knob/unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+            for i in $(seq 30); do [[ -e "${files[0]}" || -e "${files[2]}" ]] || break; sleep 1; done
+            for f in "${files[@]}"; do if [[ -e "$f" ]]; then echo "::error::left after uninstalling: $f"; exit 1; fi; done
+            echo "uninstalled"
+          fi
 
       - uses: actions/upload-artifact@v7
         with:
           name: Good-Knob-${{ matrix.name }}
-          path: dist/*.zip
+          path: |
+            dist/*.zip
+            dist/*.pkg
+            dist/*.exe
           if-no-files-found: error
 
   release:
@@ -183,9 +225,9 @@ jobs:
             echo
             echo "### Downloads"
             echo
-            echo "Builds for macOS (VST3, AU, CLAP, Standalone; Apple Silicon and Intel), Windows and Linux (VST3, CLAP, Standalone). The macOS builds are signed ad hoc but not notarized, and the Windows builds are unsigned: see Installing in the README."
+            echo "Installers for macOS (.pkg: VST3, AU, CLAP, Standalone; Apple Silicon and Intel) and Windows (Setup.exe: VST3, CLAP, Standalone), and zips of the same builds for macOS, Windows and Linux (VST3, CLAP, Standalone). The macOS installer is not notarized and the Windows one is unsigned, so each system asks once before opening it: see Installing in the README."
           } >> notes.md
-          gh release create "$GITHUB_REF_NAME" dist/*.zip \
+          gh release create "$GITHUB_REF_NAME" dist/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "Good Knob $version" \
             --notes-file notes.md

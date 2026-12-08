@@ -98,10 +98,22 @@ them; COPY TO B (or A) copies the current set over the other. The first time you
 other set starts as a copy of this one. Oversampling, Match Loudness and Bypass belong to
 neither set, and both sets are saved with your project.
 
-**The Out board's readouts** show the output's short-term loudness in LUFS (over the last
-3 seconds) and its highest true peak in dBTP since you last clicked them. The true peak turns
-red above 0 dBTP. The Out meters measure what leaves Good Knob, so while it is bypassed they
-show the input: bypass to read the input's loudness, then switch back to compare.
+**The loudness readouts** on the In and Out boards measure as ITU-R BS.1770 says:
+
+- **LUFS** is the short-term loudness, over the last 3 seconds, of the input (In board) and
+  the output (Out board).
+- **INT** is the integrated loudness, gated as the standard says, from when playback started.
+  Play a song from the start and INT at the end is its loudness. It holds when you stop.
+- **OUT−IN** (In board) is how much louder the output is than the input right now, in LU.
+- **dBTP** (Out board) is the output's highest true peak. It turns red above 0 dBTP.
+
+Click either board's readouts to measure INT and dBTP from now. The Out meters measure what
+leaves Good Knob, so while it is bypassed they show the input.
+
+**Undo and redo** are the UNDO and REDO keys at the bottom left, or Cmd+Z and Cmd+Shift+Z
+(Ctrl+Z and Ctrl+Y on Windows and Linux) when your DAW passes the keys to the window. They
+step back through the changes you made in the window, including A | B switches and copies,
+but not Bypass or Match Loudness, and not automation. Their tooltips name the step.
 
 **Bypassing** a stage, or the whole plugin with the BYPASS key in the header, crossfades over
 20 ms, so it doesn't click, and the whole-plugin bypass keeps the plugin's delay, so nothing
@@ -196,20 +208,37 @@ Version 0.2.0, still in development. Download it from the
 What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 The plugin window (above) shows the whole chain at once: a board per stage with its controls,
 level and gain-reduction meters, and the Limiter Mode switch, under a header with Compare A | B,
-Bypass, Match Loudness and Oversampling. It scales from 75 to 200 %, and
+Bypass, Match Loudness and Oversampling. The In and Out boards show short-term and integrated
+loudness. It scales from 75 to 200 %, and
 every control explains itself in a tooltip.
 The build workflow (`.github/workflows/build.yml`) builds macOS, Windows and Linux on every
 push and checks each build with pluginval at strictness 10, clap-validator, a regression test
-of the sound and, on macOS, Apple's AU validation (auval). The macOS builds have been used in
+of the sound and, on macOS, Apple's AU validation (auval). It also builds the macOS and
+Windows installers and installs each one on its runner to check it. The macOS builds have been used in
 DAWs; the Windows and Linux builds, and the CLAP builds, haven't been tried in one yet.
 
 ## Installing
 
 Each release on the [Releases page](https://github.com/sebastianmattar/good-knob/releases) has
-a zip for macOS (VST3, AU, CLAP and Standalone, for Apple Silicon and Intel), one for Windows
-and one for Linux (VST3, CLAP and Standalone). CLAP and Linux builds start with version 0.2.0.
+an installer for macOS (VST3, AU, CLAP and Standalone, for Apple Silicon and Intel) and one for
+Windows (VST3, CLAP and Standalone), and zips of the same builds for macOS, Windows and Linux.
+The installers start with the release after 0.2.0; until then, use the zips.
 
-**macOS.** The builds are signed ad hoc but not notarized by Apple, so macOS blocks them until
+**macOS installer.** Open `Good-Knob-x.y.z-macOS.pkg`. It isn't notarized by Apple, so the
+first time macOS says it can't check it: open System Settings, Privacy & Security, and click
+Open Anyway next to the message about Good Knob (on macOS 14 and earlier, Control-click the
+file and choose Open). The installer puts every format in place; click Customize to leave some
+out. It installs for all users, or choose your own user only, which installs into `~/Library`
+and `~/Applications` and needs no administrator password. Then restart your DAW, or rescan
+its plugins.
+
+**Windows installer.** Run `Good-Knob-x.y.z-Windows-Setup.exe`. It's unsigned, so Windows may
+show "Windows protected your PC": click More info, then Run anyway. Choose the formats; it
+installs the VST3 into `C:\Program Files\Common Files\VST3`, the CLAP into
+`C:\Program Files\Common Files\CLAP` and the app into `C:\Program Files\Good Knob`. Good Knob
+appears in Apps & features, where you can uninstall it.
+
+**macOS zip.** The builds are signed ad hoc but not notarized by Apple, so macOS blocks them until
 you clear the flag it puts on downloaded files. Unzip, then in Terminal, from the unzipped folder:
 
 ```
@@ -224,7 +253,7 @@ Then restart your DAW, or rescan its plugins. If Logic doesn't list the AU, run
 `killall -9 AudioComponentRegistrar` and open Logic again. For the Standalone app, move
 `Good Knob.app` to Applications and run `xattr -dr com.apple.quarantine "/Applications/Good Knob.app"`.
 
-**Windows.** Copy the `Good Knob.vst3` folder into `C:\Program Files\Common Files\VST3`, and
+**Windows zip.** Copy the `Good Knob.vst3` folder into `C:\Program Files\Common Files\VST3`, and
 `Good Knob.clap` into `C:\Program Files\Common Files\CLAP`. The builds are unsigned, so
 Windows may warn before running the Standalone app.
 

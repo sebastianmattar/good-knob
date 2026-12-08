@@ -206,7 +206,7 @@ components:
   match-key-on:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.milk}"
-  out-readout:
+  loudness-readout:
     textColor: "{colors.ink}"
     typography: "{typography.readout}"
     height: "16px"
@@ -225,6 +225,11 @@ components:
     textColor: "{colors.milk}"
     typography: "{typography.label}"
     height: "26px"
+  foot-key:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    typography: "{typography.label-sm}"
+    rounded: "{rounded.none}"
   source-link:
     backgroundColor: "transparent"
     textColor: "{colors.ink}"
@@ -247,7 +252,7 @@ Rules:
 - The Never Tinted Prose Rule. On a violet surface, quiet text is Ink Quiet, never violet: tinted text there reads as a link.
 - The Three Voices Rule. Grotesk names, mono reports, serif explains. The window has no serif, so its only sentences, the tooltips, are the grotesk at 500 in sentence case.
 - The True Minus Rule. Negative numbers use the minus sign (U+2212), never a hyphen; signed gains carry an explicit "+"; a level below the meter floor is an em dash.
-- The Shared Rows Rule. Controls, meters, readouts and bypass keys sit on the same horizontal rows across all boards. The mode-row band holds the Limiter's mode segments and the Out readouts.
+- The Shared Rows Rule. Controls, meters, readouts and bypass keys sit on the same horizontal rows across all boards. The readout band (y 254 to 308), around the Limiter's mode row, holds the Limiter's mode segments and the In and Out loudness readouts.
 - The One Short Shadow Rule. Only an acetate leaf casts a shadow, and only its own 2px edge.
 - The Square Except Tabs Rule. Corner radius is 0 everywhere except index tabs (5px).
 - The Two Frames Rule. No easing anywhere.

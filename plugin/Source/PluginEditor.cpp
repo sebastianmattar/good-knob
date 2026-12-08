@@ -41,12 +41,13 @@ float textWidth (const juce::Font& f, const String& s) { return juce::GlyphArran
 
 // ---- numbers ----
 const String minus = String::fromUTF8 ("\xe2\x88\x92"), plusMinus = String::fromUTF8 ("\xc2\xb1");
-String signedDb (double v)
+String signedNumber (double v)   // to 0.1, with "+" or a true minus
 {
     const double r = std::round (v * 10.0) / 10.0;
-    if (std::abs (r) < 0.05) return "0.0 dB";
-    return (r > 0.0 ? String ("+") : minus) + String (std::abs (r), 1) + " dB";
+    if (std::abs (r) < 0.05) return "0.0";
+    return (r > 0.0 ? String ("+") : minus) + String (std::abs (r), 1);
 }
+String signedDb (double v) { return signedNumber (v) + " dB"; }
 double parseNumber (const String& t) { return t.replace (minus, "-").retainCharacters ("+-0123456789.").getDoubleValue(); }
 float dbFraction (float db) { return juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f); }   // -60..0 dB meter scale
 String peakText (float lin)
@@ -232,10 +233,10 @@ struct Look final : juce::LookAndFeel_V4
         return w;
     }
     // Above the pointer, so the slip never covers the value under a knob; below it only where
-    // there is no room above (the header). The Out readouts (tipBelow) get their slip under the
-    // zone and left of the Out board, 6 px clear of its edge (the leaf is inset 10 px), so it
-    // covers neither numbers nor the Out meters.
-    Rectangle<int> tipBelow;
+    // there is no room above (the header). The readouts' slips go under their zone and beside
+    // their board, 6 px clear of its edge (the leaf is inset 10 px), so they cover neither the
+    // numbers nor the meters: left of the Out board (tipBelow), right of the In board (tipBeside).
+    Rectangle<int> tipBelow, tipBeside;
     Rectangle<int> getTooltipBounds (const String& text, juce::Point<int> at, Rectangle<int> area) override
     {
         const auto l = tipLayout (text);
@@ -243,6 +244,8 @@ struct Look final : juce::LookAndFeel_V4
         const int above = at.y - h - 10;
         if (tipBelow.contains (at))   // under the zone and clear of its board, so the meters there stay whole
             return Rectangle<int> (tipBelow.getX() - 16 - w, tipBelow.getBottom() + 6, w, h).constrainedWithin (area);
+        if (tipBeside.contains (at))
+            return Rectangle<int> (tipBeside.getRight() + 16, tipBeside.getBottom() + 6, w, h).constrainedWithin (area);
         return Rectangle<int> (at.x > area.getCentreX() ? at.x - w - 8 : at.x + 12, above >= area.getY() ? above : at.y + 20, w, h)
                    .constrainedWithin (area);
     }
@@ -272,6 +275,7 @@ struct KnobSlider final : juce::Slider
                       : (code == juce::KeyPress::downKey || code == juce::KeyPress::leftKey) ? -1 : 0;
         if (dir == 0 || k.getModifiers().isCommandDown() || k.getModifiers().isAltDown())
             return Slider::keyPressed (k);
+        const ScopedDragNotification gesture (*this);   // one step for the host and the undo history
         setValue (getValue() + dir * (k.getModifiers().isShiftDown() ? fine : step), juce::sendNotificationSync);
         return true;
     }
@@ -432,6 +436,22 @@ struct LinkButton final : juce::Button
     }
 };
 
+// A command in the bottom strip (undo, redo): caps like the source link, but underlined only
+// under the pointer; quiet when there is nothing to do.
+struct FootKey final : juce::Button
+{
+    explicit FootKey (const String& text) : Button (text) { setWantsKeyboardFocus (true); }
+    void paintButton (Graphics& g, bool over, bool down) override
+    {
+        const float w = textWidth (linkFont(), getButtonText());
+        const auto r = getLocalBounds().toFloat().reduced (3.0f);   // 3 px for the focus ring
+        g.setColour (isEnabled() ? ink : ink.withAlpha (0.3f)); g.setFont (linkFont());
+        g.drawText (getButtonText(), r, Justification::centredLeft);
+        if (isEnabled() && (over || down)) g.fillRect (r.getX(), r.getBottom() - 1.5f, w, down ? 1.5f : 1.0f);
+        if (hasKeyboardFocus (false)) focusRing (g, r.expanded (3.0f));
+    }
+};
+
 // Peak ballistics: the bar falls about 39 dB/s; the number holds a new peak for 1.5 s.
 struct Peak
 {
@@ -549,10 +569,18 @@ public:
         bypass (params::limiterBypass, sLimiter);
         knob (params::outputGain, sOut, "GAIN", "", "Output gain", 72, 22, 15, rowKnob, gain,
               "Level out of Good Knob, after the limiter, " + plusMinus + "12 dB");
+        inReadouts.setTitle ("Input loudness");
+        describe (inReadouts, String::fromUTF8 ("The input's short-term loudness (the last 3 s) and its integrated loudness since "
+                                                "playback started. OUT" "\xe2\x88\x92" "IN is how much louder the output is now, in LU. "
+                                                "Click to measure from now."));
+        inReadouts.setBounds (readoutArea (sIn));
+        look.tipBeside = readoutArea (sIn);
+        addAndMakeVisible (inReadouts);
         readouts.setTitle ("Output loudness and true peak");
-        describe (readouts, "The output's short-term loudness (the last 3 s) and its highest true peak. Click to reset the peak.");
-        readouts.setBounds (readoutArea());
-        look.tipBelow = readoutArea();
+        describe (readouts, "The output's short-term loudness (the last 3 s), and its integrated loudness and highest true peak "
+                            "since playback started. Click to measure from now.");
+        readouts.setBounds (readoutArea (sOut));
+        look.tipBelow = readoutArea (sOut);
         addAndMakeVisible (readouts);
 
         {
@@ -625,6 +653,22 @@ public:
         sourceLink.setExplicitFocusOrder (order++);
         sourceLink.setBounds (juce::roundToInt (footLinkX()) - 3, footBaseline - 14, juce::roundToInt (textWidth (linkFont(), sourceLink.getButtonText())) + 7, 21);
         addAndMakeVisible (sourceLink);
+
+        // the bottom strip's left end: undo and redo, 14 px apart like the corner's items
+        int x = 24;
+        for (auto* k : { &undoKey, &redoKey })
+        {
+            const int w = juce::roundToInt (textWidth (linkFont(), k->getButtonText()));
+            k->setBounds (x - 3, footBaseline - 14, w + 7, 21);
+            k->setExplicitFocusOrder (order++);
+            addAndMakeVisible (*k);
+            x += w + 14;
+        }
+        undoKey.setTitle ("Undo");
+        redoKey.setTitle ("Redo");
+        undoKey.onClick = [this] { proc.history.undo(); syncHistory(); };
+        redoKey.onClick = [this] { proc.history.redo(); syncHistory(); };
+        syncHistory();
         addMouseListener (this, true);
         juce::Desktop::getInstance().addFocusChangeListener (this);
         applyVisibility();
@@ -668,6 +712,25 @@ public:
         }
     }
 
+    // The undo and redo keys: enabled when there is a step, which their tooltips name.
+    void syncHistory()
+    {
+       #if JUCE_MAC
+        const String undoKeys = "Cmd+Z", redoKeys = "Cmd+Shift+Z";
+       #else
+        const String undoKeys = "Ctrl+Z", redoKeys = "Ctrl+Y";
+       #endif
+        auto& h = proc.history;
+        auto sync = [] (FootKey& k, bool can, const String& tip)
+        {
+            if (k.isEnabled() != can) k.setEnabled (can);
+            if (k.getProperties()["tip"].toString() != tip) { k.getProperties().set ("tip", tip); describe (k, tip); }
+        };
+        const bool u = h.canUndo(), r = h.canRedo();
+        sync (undoKey, u, u ? "Undoes the last change: " + h.undoName() + " (" + undoKeys + ")." : String ("Nothing to undo."));
+        sync (redoKey, r, r ? "Redoes the change you undid: " + h.redoName() + " (" + redoKeys + ")." : String ("Nothing to redo."));
+    }
+
     void syncScale()
     {
         sizeButton.scale = proc.editorScale;
@@ -699,8 +762,18 @@ public:
         outNumber.feed (juce::jmax (outPeak[0].bar, outPeak[1].bar));
         const float gr[] = { take (proc.meters.grLow), take (proc.meters.grMid), take (proc.meters.grHigh), take (proc.meters.grLimiter) };
         for (int i = 0; i < 4; ++i) grHeld[i] = gr[i] > grHeld[i] ? gr[i] : grHeld[i] * 0.9f;
+        if (const int r = proc.meters.restarts.load (std::memory_order_relaxed); r != restartsSeen)
+        {
+            restartsSeen = r;   // playback started: the true peak is measured from here too
+            truePeakMax = 0.0f;
+        }
         truePeakMax = juce::jmax (truePeakMax, take (proc.meters.outTruePeak));
-        outLufs = proc.meters.outLufs.load (std::memory_order_relaxed);
+        auto latest = [] (const std::atomic<float>& a) { return a.load (std::memory_order_relaxed); };
+        inLufs = latest (proc.meters.inLufs);
+        outLufs = latest (proc.meters.outLufs);
+        inIntegrated = latest (proc.meters.inIntegrated);
+        outIntegrated = latest (proc.meters.outIntegrated);
+        syncHistory();
         if (const float m = std::round (proc.meters.matchDb.load (std::memory_order_relaxed) * 10.0f) / 10.0f;
             ! juce::approximatelyEqual (m, matchKey.correctionDb))
         {
@@ -712,7 +785,8 @@ public:
         if (motionPending()) animate();   // also catches bypass changes made by host automation
         for (int s : { (int) sIn, (int) sCharacter, (int) sLimiter, (int) sOut })
             repaint (leafRect (s).withTop (meterTop - 4).withBottom (rowFoot + footH + 2));
-        repaint (readoutArea());
+        repaint (readoutArea (sIn));
+        repaint (readoutArea (sOut));
     }
 
     void paint (Graphics& g) override
@@ -732,7 +806,22 @@ public:
     {
         const auto p = e.getEventRelativeTo (this).getPosition();
         if (overLatched && leafRect (sOut).withTop (meterTop).contains (p)) { overLatched = false; repaint(); }
-        if (readoutArea().contains (p)) { truePeakMax = 0.0f; repaint (readoutArea()); }
+        if (readoutArea (sIn).contains (p) || readoutArea (sOut).contains (p))
+        {
+            proc.restartMeasurement();
+            truePeakMax = 0.0f;
+            repaint (readoutArea (sOut));
+        }
+    }
+
+    // Cmd+Z and Cmd+Shift+Z (Ctrl on Windows and Linux, where Ctrl+Y redoes too), when the
+    // host passes the keys to the window; the footer keys work either way.
+    bool keyPressed (const juce::KeyPress& k) override
+    {
+        const auto command = juce::ModifierKeys::commandModifier, shift = juce::ModifierKeys::shiftModifier;
+        if (k == juce::KeyPress ('z', command, 0)) { proc.history.undo(); syncHistory(); return true; }
+        if (k == juce::KeyPress ('z', command | shift, 0) || k == juce::KeyPress ('y', command, 0)) { proc.history.redo(); syncHistory(); return true; }
+        return false;
     }
 private:
     struct Knob
@@ -848,9 +937,10 @@ private:
         h.compareX = h.copyX - 8 - (2 * abW - 1);
         return h;
     }
-    // The Out leaf's loudness and true-peak readouts, in the band where the Limiter has its mode row.
-    static constexpr int rowLoudness = 266, readoutPitch = 18;
-    static Rectangle<int> readoutArea() { return leafRect (sOut).withY (rowLoudness - 4).withHeight (2 * readoutPitch + 6); }
+    // The In and Out leaves' loudness readouts: three rows between the gain value and the meter
+    // caption, around the band where the Limiter has its mode row.
+    static constexpr int rowLoudness = 254, readoutPitch = 18, readoutRows = 3;
+    static Rectangle<int> readoutArea (int s) { return leafRect (s).withY (rowLoudness - 4).withHeight (readoutRows * readoutPitch + 6); }
 
     void paintStage (Graphics& g, int s)
     {
@@ -934,7 +1024,7 @@ private:
             for (int i = 1; i < 3; ++i) g.fillRect (leaf.getX() + 18, eqTop[i] - 13, leaf.getWidth() - 36, 1);
         }
         if (s == sIn || s == sOut) paintLevelMeter (g, s);
-        if (s == sOut) paintOutReadouts (g);
+        if (s == sIn || s == sOut) paintReadouts (g, s);
         if (s == sCharacter || s == sLimiter) paintGainReduction (g, s);
     }
 
@@ -988,21 +1078,27 @@ private:
 
     // LUFS: short-term loudness, the last 3 s. dBTP: the highest true peak since the last click
     // here, vermilion when it is over 0 dBTP.
-    void paintOutReadouts (Graphics& g)
+    // In: the input's short-term and integrated loudness, and the output's short-term loudness
+    // relative to it. Out: the output's short-term and integrated loudness and highest true peak.
+    void paintReadouts (Graphics& g, int s)
     {
-        const auto leaf = leafRect (sOut);
+        const auto leaf = leafRect (s);
         const String dash = String::fromUTF8 ("\xe2\x80\x94");
-        const String loudness = outLufs > -70.0f ? (outLufs >= 0.05f ? "+" : "") + String (outLufs, 1).replace ("-", minus) : dash;
+        auto lufs = [&] (float v) { return v > -70.0f ? (v >= 0.05f ? "+" : "") + String (v, 1).replace ("-", minus) : dash; };
         const bool over = truePeakMax > 0.0f && juce::Decibels::gainToDecibels (truePeakMax) >= 0.05f;
-        const struct { const char* name; String value; Colour colour; } rows[] = {
-            { "LUFS", loudness, ink }, { "dBTP", peakText (truePeakMax), over ? vermilion : ink } };
+        const bool both = inLufs > -70.0f && outLufs > -70.0f;
+        struct Row { String name, value; Colour colour; };
+        const Row rows[] = { { "LUFS", lufs (s == sIn ? inLufs : outLufs), ink },
+                             { "INT", lufs (s == sIn ? inIntegrated : outIntegrated), ink },
+                             s == sIn ? Row { "OUT" + minus + "IN", both ? signedNumber (outLufs - inLufs) : dash, ink }
+                                      : Row { "dBTP", peakText (truePeakMax), over ? vermilion : ink } };
         const auto caption = capsFont (11.0f), value = font (Face::monoBold, 13.0f);
-        for (int i = 0; i < 2; ++i)
+        for (int i = 0; i < readoutRows; ++i)
         {
             // caption and value on one baseline, where the value would sit centred in its row
             const auto r = Rectangle<int> (leaf.getX() + 12, rowLoudness + i * readoutPitch, leaf.getWidth() - 24, 16).toFloat();
             const int baseline = juce::roundToInt (r.getCentreY() + (value.getAscent() - value.getDescent()) * 0.5f);
-            g.setColour (quiet (hueOut)); g.setFont (caption);
+            g.setColour (quiet (stageHue[s])); g.setFont (caption);
             g.drawSingleLineText (rows[i].name, juce::roundToInt (r.getX()), baseline);
             g.setColour (rows[i].colour); g.setFont (value);
             g.drawSingleLineText (rows[i].value, juce::roundToInt (r.getRight()), baseline, Justification::right);
@@ -1063,11 +1159,14 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bypassAttachment;
     MatchKey matchKey;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> matchAttachment;
-    TipZone readouts;
+    TipZone readouts, inReadouts;
+    FootKey undoKey { "UNDO" }, redoKey { "REDO" };
     juce::TooltipWindow tooltips { this, 700 };   // a child, so it scales with the window and wears its look
 
     Peak inPeak[2], outPeak[2], inNumber, outNumber;
-    float grHeld[4] {}, truePeakMax = 0.0f, outLufs = -HUGE_VALF;
+    float grHeld[4] {}, truePeakMax = 0.0f;
+    float inLufs = -HUGE_VALF, outLufs = -HUGE_VALF, inIntegrated = -HUGE_VALF, outIntegrated = -HUGE_VALF;
+    int restartsSeen = 0;
     bool overLatched = false;
     int hoverStage = -1, focusStage = -1, activeStage = -1;
     int tabStep[numStages] {}, leafStep[numStages] {};

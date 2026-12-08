@@ -3,6 +3,26 @@
 What changed in each version of Good Knob. The notes of each release on GitHub are taken from
 its section here.
 
+## Unreleased
+
+### Added
+
+- **Installers**: a .pkg for macOS, in which each format (VST3, AU, CLAP, Standalone) is a
+  choice and which can install for all users or just you, and a Setup.exe for Windows (VST3,
+  CLAP, Standalone) with an uninstaller. Neither needs Terminal or copying by hand. The zips
+  stay for those who prefer them.
+- **Undo and redo**, as keys at the bottom left and as Cmd+Z / Cmd+Shift+Z (Ctrl+Z / Ctrl+Y on
+  Windows and Linux). They cover the changes made in the window, A | B switches and copies
+  included, but not Bypass, Match Loudness or automation.
+- **Integrated loudness** (INT) on the In and Out boards, gated as ITU-R BS.1770 says and
+  measured from the start of playback, and the input's short-term loudness on the In board,
+  with OUT−IN: how much louder the output is than the input.
+
+### Changed
+
+- The true peak on the Out board now also measures from the start of playback; clicking
+  either board's readouts starts INT and dBTP again.
+
 ## 0.2.0 (2026-12-08)
 
 ### Added

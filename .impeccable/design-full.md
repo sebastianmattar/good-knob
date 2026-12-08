@@ -206,7 +206,7 @@ components:
   match-key-on:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.milk}"
-  out-readout:
+  loudness-readout:
     textColor: "{colors.ink}"
     typography: "{typography.readout}"
     height: "16px"
@@ -225,6 +225,11 @@ components:
     textColor: "{colors.milk}"
     typography: "{typography.label}"
     height: "26px"
+  foot-key:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    typography: "{typography.label-sm}"
+    rounded: "{rounded.none}"
   source-link:
     backgroundColor: "transparent"
     textColor: "{colors.ink}"
@@ -320,9 +325,9 @@ A fixed 960 x 600 canvas at 8:5, scaled as a whole between 75% and 200% (a size 
 - **Corner** (below the boards, baseline 592): the version and the licence notice (AGPL-3.0), both mono in Ink Quiet, and the SOURCE CODE link, 14px apart, ending flush with the Out board's right edge, clear of the resize corner.
 - **Tab rail** (above the boards, from y 60): five stage tabs, stepped up toward Character (28 / 32 / 38 / 32 / 28px tall). Ink arrows (1.5px, 7px heads) run from each tab's shoulder to the next board, 12px above the board tops.
 - **Boards** (y 98 to 576): widths 118 / 196 / 260 / 196 / 118 with 6px gaps inside the 24px gutter. Character is the widest board and carries the largest knob (116px). Leaves inset 10px from their board.
-- **Shared rows**: every board places caption, knob, meter caption, meter (158px tall), names, readout and bypass foot on the same y lines, so the chain reads as one row of instruments. One extra row, at y 276 to 300, holds the Limiter's mode segments: no existing row could take a 24px control there, so it sits in the controls zone between the drive value and the meter caption, level with Character's amount value. The Out leaf's LUFS and dBTP readouts take the same band (y 266 to 300) rather than a row of their own.
+- **Shared rows**: every board places caption, knob, meter caption, meter (158px tall), names, readout and bypass foot on the same y lines, so the chain reads as one row of instruments. One extra row, at y 276 to 300, holds the Limiter's mode segments: no existing row could take a 24px control there, so it sits in the controls zone between the drive value and the meter caption, level with Character's amount value. The In and Out leaves' loudness readouts take a band around it (three rows, y 254 to 308, centred between the gain value and the meter caption) rather than rows of their own; on both leaves the rows mean the same thing (short-term, then integrated loudness), so input and output read across the chain.
 
-**The Shared Rows Rule.** Controls, meters, readouts and bypass keys sit on the same horizontal rows across all boards. A new stage element takes an existing row before it invents one; the mode-row band holds the Limiter's mode segments and the Out readouts.
+**The Shared Rows Rule.** Controls, meters, readouts and bypass keys sit on the same horizontal rows across all boards. A new stage element takes an existing row before it invents one; the readout band holds the Limiter's mode segments and the In and Out loudness readouts.
 
 For the web page: keep the 24px gutter, the 6px board gap and the 10px leaf inset; below roughly 960px the rail should stack boards vertically in chain order rather than shrink them.
 
@@ -392,15 +397,15 @@ Everything is rectangular with square corners: boards, leaves, bypass keys, head
 - **Off:** a 124 x 24px ink-outlined key reading MATCH LOUDNESS in key type. **Hover:** ink at 10%.
 - **On:** ink fill; "MATCHED" in key type and the correction applied now in mono 700 at 12px (true minus, e.g. "−6.7 dB"), 6px apart, centred together on one baseline. It mirrors the bypass keys' BYPASS / BYPASSED. **Focus:** inner ring, milk when filled.
 
-### Out Readouts
-- **Place:** on the Out leaf in the mode-row band (y 266 to 300), two rows 18px apart, each 16px, inset 12px from the leaf.
-- **Row:** caption left (LUFS, dBTP; label small caps, stage-quiet ink, units keep their case), value right (readout, mono 700 13px, ink), on one shared baseline.
-- **LUFS:** short-term loudness over the last 3s; an em dash below −70 LUFS. **dBTP:** the highest true peak since the readouts were last clicked; an em dash below −60; the value turns vermilion above 0 dBTP. Clicking the readouts resets the peak.
+### Loudness Readouts
+- **Place:** on the In and Out leaves in the readout band, three rows 18px apart (y 254, 272, 290), each 16px, inset 12px from the leaf; 12px clear of the gain value above and of the meter caption below. (Two rows on Out in the mode-row band until 2026-12-08, when integrated loudness and the In readouts came.)
+- **Row:** caption left (LUFS, INT, OUT−IN, dBTP; label small caps, stage-quiet ink, units keep their case, a true minus in OUT−IN), value right (readout, mono 700 13px, ink), on one shared baseline.
+- **In:** LUFS, the input's short-term loudness; INT, its integrated loudness; OUT−IN, the output's short-term loudness minus the input's, signed, in LU. **Out:** LUFS; INT; dBTP, the highest true peak, vermilion above 0 dBTP. An em dash below −70 LUFS (−60 dBTP). INT and dBTP measure from the start of playback; clicking either board's readouts starts them again.
 
 ### Tooltip Slip
 - **Use:** every control has one, and its text is also the control's accessible description. One or two plain sentences; numbers keep their units and ranges keep both ends on one line (no-break spaces).
 - **Style:** milk ground, 1px ink rule, square, no shadow; tip type (grotesk 500, 14px, sentence case, ink); 10px side and 6px top and bottom padding. At most 240px wide with balanced lines (the narrowest width that needs no more lines), sized to its widest line.
-- **Placement:** above the pointer, so it never covers the value under a knob; below only where there is no room above (the header). The Out readouts' slip sits under the readout zone and ends 6px left of the Out board, covering neither the numbers nor the Out meters. It appears after 700ms and is a child of the scaled content, so it scales with the window.
+- **Placement:** above the pointer, so it never covers the value under a knob; below only where there is no room above (the header). The readouts' slips sit under their zone and beside their board, 6px clear of it: left of the Out board, right of the In board, covering neither the numbers nor the meters. It appears after 700ms and is a child of the scaled content, so it scales with the window.
 
 ### Size Box
 - **Style:** one 76 x 24px ink-outlined box: the current size in mono ("100 %") and a drawn chevron (1.5px ink, never a font glyph). It opens a menu of 75, 100, 150 and 200 %: milk ground, 1px ink border, mono items, ink highlight with milk text, a tick on the current size. The corner still resizes freely; the box is the keyboard's way to resize, the way to an exact (pixel-crisp) size, and the way back. Replaced four always-visible size segments on 2026-12-08: a set-once setting shouldn't outweigh Oversampling.
@@ -410,6 +415,10 @@ Everything is rectangular with square corners: boards, leaves, bypass keys, head
 - **Use:** the Limiter's mode, FITTED or CLEAN, on its leaf in the mode row.
 - **Style:** two abutting 72 x 24px ink-outlined segments sharing their middle edge, together exactly as wide as the bypass key below. Key type in caps, because the modes are names, not numbers (the oversampling segments are mono).
 - **Selected / Pressed / Hover / Focus:** as the header segments. Face down, they dim with the leaf and stay live, like the knobs.
+
+### Foot Keys (Undo, Redo)
+- **Place:** the bottom strip's left end, on the corner's baseline (592), from the 24px gutter, 14px apart like the corner's items: the window's commands at the left, its provenance (version, licence, source) at the right.
+- **Style:** UNDO and REDO in label caps (11px), ink; no underline at rest, so they don't read as links; a 1px underline on hover (1.5px pressed). With nothing to undo or redo, ink at 30%. **Focus:** 1.5px ink ring 3px outside. Tooltips name the step ("Undoes the last change: EQ Low Gain (Cmd+Z).").
 
 ### Source Link
 - **Style:** "SOURCE CODE" in label caps (11px), ink, underlined 1px (1.5px on hover or press). In the bottom-right corner after the licence notice; opens the repository in the browser. **Focus:** 1.5px ink ring 3px outside.

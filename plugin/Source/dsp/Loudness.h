@@ -4,9 +4,9 @@
 #include <array>
 #include <cmath>
 
-// ITU-R BS.1770-4 measurement pieces: K-weighted short-term loudness (3 s, in LUFS) and the
-// true-peak meter's 4x interpolator. Used for the Out board's readouts, Match Loudness, and
-// (the interpolator) the Clean limiter.
+// ITU-R BS.1770-4 measurement pieces: K-weighted short-term loudness (3 s, in LUFS), gated
+// integrated loudness, and the true-peak meter's 4x interpolator. Used for the In and Out
+// boards' readouts, Match Loudness, and (the interpolator) the Clean limiter.
 namespace bs1770
 {
 // Annex 2: the true-peak meter's 4x interpolator, 4 phases of 12 taps
@@ -106,6 +106,16 @@ public:
     // true once after every new 100 ms block
     bool takeUpdate() { const bool u = updated; updated = false; return u; }
 
+    // the mean square of the last 400 ms (the gating block of integrated loudness), or -1 until
+    // 400 ms have been measured
+    double momentaryMeanSquare() const
+    {
+        if (filled < 4) return -1.0;
+        double sum = 0.0;
+        for (size_t i = 1; i <= 4; ++i) sum += blocks[(next + blocks.size() - i) % blocks.size()];
+        return sum / 4.0;
+    }
+
     // LUFS over the last 3 s (or what has been measured so far); -inf when silent
     double lufs() const
     {
@@ -136,5 +146,44 @@ private:
     double acc = 0.0;
     int blockLength = 4800, count = 0;
     bool updated = false;
+};
+// Integrated loudness, gated as BS.1770-4 says: 400 ms blocks every 100 ms (from
+// ShortTermLoudness::momentaryMeanSquare), an absolute gate at -70 LUFS and a relative gate
+// 10 LU below the mean of the blocks above it. Blocks are kept in 0.1 LU bins with their
+// energy summed exactly, so memory stays fixed however long it runs; gating by bin moves the
+// result by far less than 0.1 LU.
+class IntegratedLoudness
+{
+public:
+    void reset() { counts.fill (0); energy.fill (0.0); }
+
+    void add (double meanSquare)
+    {
+        if (meanSquare <= 0.0) return;
+        const double l = loudness (meanSquare);
+        if (l <= -70.0) return;
+        const auto bin = (size_t) std::clamp ((int) std::floor ((l + 70.0) * 10.0), 0, (int) numBins - 1);
+        ++counts[bin];
+        energy[bin] += meanSquare;
+    }
+
+    // LUFS; -inf until a block passes the absolute gate
+    double lufs() const
+    {
+        double e = 0.0, n = 0.0;
+        for (size_t i = 0; i < numBins; ++i) { e += energy[i]; n += (double) counts[i]; }
+        if (n == 0.0) return -HUGE_VAL;
+        const double gate = loudness (e / n) - 10.0;
+        e = n = 0.0;
+        for (size_t i = 0; i < numBins; ++i)
+            if (counts[i] > 0 && loudness (energy[i] / (double) counts[i]) > gate) { e += energy[i]; n += (double) counts[i]; }
+        return n > 0.0 ? loudness (e / n) : -HUGE_VAL;
+    }
+
+private:
+    static double loudness (double meanSquare) { return -0.691 + 10.0 * std::log10 (meanSquare); }
+    static constexpr size_t numBins = 800;   // -70 to +10 LUFS; louder blocks share the top bin
+    std::array<unsigned long long, numBins> counts {};
+    std::array<double, numBins> energy {};
 };
 } // namespace bs1770

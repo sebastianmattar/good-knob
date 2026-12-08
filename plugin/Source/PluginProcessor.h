@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include "History.h"
 #include "Parameters.h"
 #include "dsp/BypassFade.h"
 #include "dsp/Character.h"
@@ -60,22 +61,33 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
 
+    // Undo and redo of what is changed in the window: every setting but Bypass and Match
+    // Loudness (which are for listening), and the A/B switches and copies.
+    SettingsHistory history { apvts, { params::inputGain, params::outputGain, params::eqLow, params::eqMid, params::eqHigh,
+                                       params::eqBypass, params::character, params::characterBypass, params::limiterDrive,
+                                       params::limiterBypass, params::limiterMode, params::oversampling } };
+
     // Written by the audio thread, read and reset by the editor's timer.
     struct Meters
     {
         std::atomic<float> inPeak[2] { 0.0f, 0.0f }, outPeak[2] { 0.0f, 0.0f }; // linear, L/R sample peak since last read
         std::atomic<float> grLow { 0.0f }, grMid { 0.0f }, grHigh { 0.0f }, grLimiter { 0.0f }; // dB >= 0, largest since last read
         std::atomic<float> outTruePeak { 0.0f };   // linear, the output's largest true peak since last read
-        std::atomic<float> outLufs { -HUGE_VALF }; // the output's short-term loudness (3 s), LUFS, latest
+        std::atomic<float> inLufs { -HUGE_VALF }, outLufs { -HUGE_VALF };             // short-term loudness (3 s), LUFS, latest
+        std::atomic<float> inIntegrated { -HUGE_VALF }, outIntegrated { -HUGE_VALF }; // integrated loudness, LUFS, latest
+        std::atomic<int> restarts { 0 };           // counts the restarts of the measurement
         std::atomic<float> matchDb { 0.0f };       // Match Loudness's correction as heard now, dB <= 0
     } meters;
+    // Integrated loudness is measured from the start of playback; this starts it again now
+    // (with the true peak, which the window holds).
+    void restartMeasurement() { restartPending.store (true); }
 
     // A/B compare, from the message thread: two sets of the sound's settings. The parameters
     // hold the selected slot; the other is stored. Oversampling and Match Loudness belong to
     // neither: they stay as set while you switch.
     int compareSlot() const { const juce::ScopedLock sl (slotLock); return slot; }
-    void selectCompareSlot (int);
-    void copyToOtherSlot();   // the other slot becomes a copy of this one
+    void selectCompareSlot (int);   // both undoable
+    void copyToOtherSlot();         // the other slot becomes a copy of this one
 
     // Editor scale (1.0 = 960x600), saved with the state, not automatable.
     float editorScale = 1.0f;
@@ -136,11 +148,19 @@ private:
     double matchTarget = 0.0, matchDb = 0.0, matchGlide = 0.0;       // dB, dB, one-pole coefficient
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> matchMix { 0.0f };
 
+    bs1770::IntegratedLoudness inIntegrated, outIntegrated;
+    std::atomic<bool> restartPending { false };
+    bool wasPlaying = false;
+    void restartIntegrated();
+
     juce::CriticalSection slotLock;
     int slot = 0;
     juce::ValueTree storedSlot;   // the other slot; invalid until the first switch
     juce::ValueTree captureSlot();
     void applySlot (const juce::ValueTree&);
+    void switchSlot (int);
+    struct SlotSwitch;   // the undoable switch and copy
+    struct SlotCopy;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GoodKnobProcessor)
 };
