@@ -178,13 +178,17 @@ jobs:
             sudo installer -pkg "dist/Good-Knob-$version-macOS.pkg" -target /
             for b in "/Library/Audio/Plug-Ins/VST3/Good Knob.vst3" "/Library/Audio/Plug-Ins/Components/Good Knob.component" \
                      "/Library/Audio/Plug-Ins/CLAP/Good Knob.clap" "/Applications/Good Knob.app"; do
-              codesign --verify --deep --strict "$b" && echo "installed: $b"
+              codesign --verify --deep --strict "$b" || { echo "::error::not installed or not sealed: $b"; exit 1; }
+              echo "installed: $b"
             done
           else
             MSYS_NO_PATHCONV=1 "dist/Good-Knob-$version-Windows-Setup.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
             files=("/c/Program Files/Common Files/VST3/Good Knob.vst3/Contents/x86_64-win/Good Knob.vst3"
                    "/c/Program Files/Common Files/CLAP/Good Knob.clap" "/c/Program Files/Good Knob/Good Knob.exe")
-            for f in "${files[@]}"; do test -f "$f" && echo "installed: $f"; done
+            for f in "${files[@]}"; do
+              [[ -f "$f" ]] || { echo "::error::not installed: $f"; exit 1; }
+              echo "installed: $f"
+            done
             MSYS_NO_PATHCONV=1 "/c/Program Files/Good Knob/unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
             for i in $(seq 30); do [[ -e "${files[0]}" || -e "${files[2]}" ]] || break; sleep 1; done
             for f in "${files[@]}"; do if [[ -e "$f" ]]; then echo "::error::left after uninstalling: $f"; exit 1; fi; done
