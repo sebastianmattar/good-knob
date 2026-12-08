@@ -53,8 +53,11 @@ Public material never names the reference plugin (decided 2026-12-07). The posit
 | Limiter Input Gain | 0–12 dB, exponential taper `12·(e^(0.629x)−1)/(e^0.629−1)` | 5 dB |
 | Limiter Bypass | on/off | off |
 | Limiter Mode | Fitted / Clean | Fitted |
+| Oversampling | 1x / 2x | 1x |
 
 Host-facing values are formatted to three decimals with no unit label, which the measurement harness depends on. The plugin window may show units itself.
+
+**Oversampling** (added 2026-12-08) is also Good Knob's own: 2x runs Character's saturators at twice the rate (linear-phase filters, 31 samples more latency while on, so the host re-aligns when it's switched). The window shows it as 1x | 2x segments in the header.
 
 **Limiter Mode** (added 2026-12-08) is Good Knob's own, not the reference's: Fitted is the measured limiter, Clean an own design for mastering (steady gain on bass, no tail after a single hit, true peaks ≤ −0.1 dBTP on a BS.1770-4 meter). The window shows it as two mode segments, FITTED | CLEAN, on the Limiter board (DESIGN.md, Mode Segments).
 

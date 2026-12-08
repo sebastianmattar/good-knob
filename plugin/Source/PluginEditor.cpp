@@ -234,20 +234,24 @@ struct SizeButton final : juce::Button
     }
 };
 
-// One segment of the limiter's mode switch: abutting ink-outlined segments like the size
-// control's, in key type because the modes are names, not numbers.
+// One segment of a choice parameter (the limiter's mode, oversampling): abutting ink-outlined
+// segments like the size control's. Names in key type, numbers in mono.
 struct ModeButton final : juce::Button
 {
-    ModeButton (const String& name, int i) : Button (name), index (i) { setWantsKeyboardFocus (true); }
-    const int index;   // the Limiter Mode choice this segment selects
+    ModeButton (const String& name, int i, bool numeric = false) : Button (name), index (i), mono (numeric)
+    {
+        setWantsKeyboardFocus (true);
+    }
+    const int index;   // the choice this segment selects
+    const bool mono;
     void paintButton (Graphics& g, bool over, bool down) override
     {
         auto r = getLocalBounds().toFloat();
         const bool on = getToggleState() || down;
         if (on || over) { g.setColour (on ? ink : ink.withAlpha (0.1f)); g.fillRect (r); }
         g.setColour (ink); g.drawRect (r, 1.5f);
-        g.setColour (on ? milk : ink); g.setFont (capsFont (13.0f));
-        g.drawText (getButtonText().toUpperCase(), r, Justification::centred);
+        g.setColour (on ? milk : ink); g.setFont (mono ? font (Face::monoBold, 12.0f) : capsFont (13.0f));
+        g.drawText (mono ? getButtonText() : getButtonText().toUpperCase(), r, Justification::centred);
         if (hasKeyboardFocus (false)) focusRing (g, r.reduced (3.5f), on ? milk : ink);
     }
 };
@@ -390,6 +394,26 @@ public:
         sourceLink.setExplicitFocusOrder (order++);
         sourceLink.setBounds (juce::roundToInt (headerLinkX()) - 3, 28, juce::roundToInt (textWidth (linkFont(), sourceLink.getButtonText())) + 7, 21);
         addAndMakeVisible (sourceLink);
+        {
+            // Oversampling 1x | 2x, built like the size segments, left of them
+            const char* const about[] = { "Character's saturation at the sample rate",
+                                          "Character's saturation at twice the sample rate: less aliasing, 31 samples more latency" };
+            for (int i = 0; i < 2; ++i)
+            {
+                auto& b = *oversampling.emplace_back (std::make_unique<ModeButton> (String (i + 1) + String::fromUTF8 ("\xc3\x97"), i, true));
+                b.setTitle ("Oversampling " + String (i + 1) + "x");
+                b.setDescription (about[i]);
+                b.setBounds (oversamplingX + i * 38, 20, 39, 24);
+                b.setExplicitFocusOrder (order++);
+                b.onClick = [this, i] { oversamplingAttachment->setValueAsCompleteGesture ((float) i); };
+                addAndMakeVisible (b);
+            }
+            oversamplingAttachment = std::make_unique<juce::ParameterAttachment> (*v.getParameter (params::oversampling), [this] (float value)
+            {
+                for (auto& b : oversampling) b->setToggleState (juce::roundToInt (value) == b->index, juce::dontSendNotification);
+            });
+            oversamplingAttachment->sendInitialUpdate();
+        }
         for (int i = 0; i < 4; ++i)
         {
             auto& b = *sizes.emplace_back (std::make_unique<SizeButton> (std::array { 0.75f, 1.0f, 1.5f, 2.0f }[(size_t) i]));
@@ -540,6 +564,7 @@ private:
         g.drawSingleLineText (ui::licence, juce::roundToInt (headerLicenceX()), 42);
         g.setFont (capsFont (11.0f));
         g.drawText ("SIZE %", Rectangle<int> (sizeX - 68, 20, 60, 24), Justification::centredRight);
+        g.drawText ("OVERSAMPLING", Rectangle<int> (oversamplingX - 108, 20, 100, 24), Justification::centredRight);
     }
 
     // The header's left group: wordmark, version, licence, source link, 14 px apart.
@@ -550,6 +575,7 @@ private:
     static float headerLicenceX() { return headerVersionX() + textWidth (headerSmall(), versionText()) + 14.0f; }
     static float headerLinkX() { return headerLicenceX() + textWidth (headerSmall(), ui::licence) + 14.0f; }
     static constexpr int sizeX = 936 - 4 * 38 - 1;   // the size segments end flush with the Out board
+    static constexpr int oversamplingX = sizeX - 68 - 24 - 2 * 38 - 1;   // its two segments, 24 px left of "SIZE %"
 
     void paintStage (Graphics& g, int s)
     {
@@ -728,6 +754,8 @@ private:
     std::vector<std::unique_ptr<SizeButton>> sizes;
     std::vector<std::unique_ptr<ModeButton>> modes;
     std::unique_ptr<juce::ParameterAttachment> modeAttachment;
+    std::vector<std::unique_ptr<ModeButton>> oversampling;
+    std::unique_ptr<juce::ParameterAttachment> oversamplingAttachment;
     LinkButton sourceLink { "SOURCE CODE", ui::sourceUrl };
 
     Peak inPeak[2], outPeak[2], inNumber, outNumber;

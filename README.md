@@ -20,6 +20,7 @@ or copied; the name, UI and code are our own.
 | Character | 0–200 % | 100 % |
 | Limiter Input Gain | 0–12 dB | 5 dB |
 | Limiter Mode | Fitted, Clean | Fitted |
+| Oversampling (Character) | 1×, 2× | 1× |
 
 EQ, Character and Limiter each have their own bypass. Limiter Mode is the FITTED | CLEAN
 switch on the Limiter board. In your DAW's automation lanes, Character shows as 0–1
@@ -70,13 +71,20 @@ it limits:
 
 Switching modes crossfades, and both modes have the same latency.
 
+**Oversampling** (in the header) runs Character's saturators at twice the sample rate. That
+matters mostly at 44.1 kHz, where loud treble otherwise folds back into the audible band: a
+10 kHz tone at −12 dBFS through Character aliases at −83 dB with 2× instead of −42 dB with 1×.
+2× adds 31 samples of latency (0.7 ms at 44.1 kHz), and at 44.1 kHz the response falls slightly
+above 19 kHz (−0.6 dB at 20 kHz). Switching it fades the sound out and back in over about 12 ms
+and makes your DAW re-align, so set it before you play. 1× is the fitted sound.
+
 **Bypassing** a stage, or bypassing the whole plugin from your DAW, crossfades over 20 ms, so it
 doesn't click, and the DAW bypass keeps the plugin's delay, so nothing shifts in time. Bypassed
 stages keep running in the background, so CPU use doesn't drop.
 
-**Latency** is about 4.5 ms (214 samples at 48 kHz), slightly less at higher sample rates; DAWs
-compensate for it automatically. The whole chain uses about 3 % of one CPU core at 48 kHz on an
-Apple M1 Pro.
+**Latency** is about 4.5 ms (214 samples at 48 kHz, 245 with Oversampling 2×), slightly less at
+higher sample rates; DAWs compensate for it automatically. The whole chain uses about 1.5 % of
+one CPU core at 48 kHz on an Apple M1 Pro, 2.3 % with Oversampling 2×.
 
 **Sample rates** from 44.1 to 384 kHz all work. The sound was measured and fitted at 48 kHz;
 at other rates Good Knob runs the same design, but it hasn't been compared there with the
@@ -105,7 +113,8 @@ high shelf 10 kHz.
    the makeup gain.
 4. The band's mid and side get that gain. The band's left and right then pass through a sine
    saturator, y = sin(kx)/k, gentle at normal levels; beyond its peak, the curve folds back down.
-   Below 100 %, the saturated signal is partly mixed with the clean one.
+   Below 100 %, the saturated signal is partly mixed with the clean one. With Oversampling 2×,
+   the saturators run at twice the sample rate between linear-phase filters.
 5. Then the band's side signal is widened, and the three bands are added together.
 
 How much each band's makeup, compression, saturation and width change with the amount was
@@ -131,7 +140,8 @@ through sustained loud passages. The output is trimmed to −0.1 dBFS.
    S-shaped ramp that reaches the needed gain exactly when the peak comes out.
 
 **Latency.** Character's band split accounts for 150 samples at 48 kHz, and the limiter for 64:
-the Clean mode's 1 ms of look-ahead plus 16 for its true-peak estimate. The Fitted mode needs
+the Clean mode's 1 ms of look-ahead plus 16 for its true-peak estimate; Oversampling 2× adds 31
+to Character. The Fitted mode needs
 only 29 (179 in all, as the processor Good Knob is fitted to reports), but it is delayed to
 match the Clean mode, so switching modes never shifts the timing.
 

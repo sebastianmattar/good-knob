@@ -19,6 +19,8 @@ inline constexpr auto limiterDrive = "limiter_input_gain";
 inline constexpr auto limiterBypass = "limiter_bypass";
 // Ours, not the reference's: the limiter as fitted, or the Clean mode (CleanLimiter.h)
 inline constexpr auto limiterMode = "limiter_mode";
+// Ours: 2x oversampling of Character's saturators (less aliasing, 31 samples more latency)
+inline constexpr auto oversampling = "oversampling";
 
 juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 } // namespace params

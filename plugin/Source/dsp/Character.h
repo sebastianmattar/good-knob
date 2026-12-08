@@ -46,9 +46,22 @@ public:
         }
         satK = c.saturatorK;
 
+        // optional 2x oversampling of the saturators: linear-phase, so the bands stay aligned;
+        // it adds its own latency (31 samples) while it is on
+        oversampler = std::make_unique<juce::dsp::Oversampling<float>> (
+            6, 1, juce::dsp::Oversampling<float>::filterHalfBandFIREquiripple, false, true);
+        oversampler->initProcessing ((size_t) maxBlockSize);
+        osLatency = (int) std::lround (oversampler->getLatencyInSamples());
+        osBuffer.setSize (6, maxBlockSize);
+        for (auto& v : preSat) v.assign ((size_t) maxBlockSize, 0.0);
+        for (auto& v : satMix) v.assign ((size_t) maxBlockSize, 0.0);
+        for (auto& v : sideGain) v.assign ((size_t) maxBlockSize, 0.0);
+        switchGain.reset (sampleRate, 0.005);
+        switchGain.setCurrentAndTargetValue (1.0);
+
         bypassDelay.prepare ({ sampleRate, (juce::uint32) maxBlockSize, 2 });
-        bypassDelay.setMaximumDelayInSamples (std::max (latency, 1));
-        bypassDelay.setDelay ((float) latency);
+        bypassDelay.setMaximumDelayInSamples (std::max (latency + osLatency, 1));
+        bypassDelay.setDelay ((float) getLatency());
         const double frac = c.bypassFractionalDelay;
         thiranA = (1.0 - frac) / (1.0 + frac);
 
@@ -66,6 +79,16 @@ public:
     // Jump to bypassed or not without the crossfade (after prepare / a transport reset).
     void setBypass (bool bypassed) { bypassFade.jumpTo (bypassed); }
 
+    // Switch oversampling at once, without the fade (after prepare): the latency changes with it.
+    void setOversampling (bool on)
+    {
+        oversampling = on;
+        oversampler->reset();
+        bypassDelay.setDelay ((float) getLatency());
+        switchGain.setCurrentAndTargetValue (1.0);
+    }
+    int maxLatency() const { return latency + osLatency; }
+
     // Jump to an amount without the 20 ms ramp (after prepare / a transport reset).
     void setAmount (float amount) { amountSmoothed.setCurrentAndTargetValue (std::clamp ((double) amount, 0.0, 1.0)); }
 
@@ -77,17 +100,28 @@ public:
         pos = 0;
         thiranState = { 0.0, 0.0 };
         bypassDelay.reset();
+        if (oversampler != nullptr) oversampler->reset();
     }
 
-    int getLatency() const { return latency; }
+    int getLatency() const { return latency + (oversampling ? osLatency : 0); }
 
     std::array<float, 3> gainReductionDb() const { return grDb; }
 
-    // amount: the Character parameter, 0..1 (0..200 %).
+    // amount: the Character parameter, 0..1 (0..200 %). oversample: run the saturators at 2x.
     // n <= the maxBlockSize given to prepare
-    void process (float* left, float* right, int n, float amount, bool bypassed)
+    void process (float* left, float* right, int n, float amount, bool bypassed, bool oversample = false)
     {
         jassert (n <= (int) dry[0].size());
+        // Turning oversampling on or off changes the latency, so the output fades out over 5 ms,
+        // the path switches while silent, and it fades back in.
+        if (oversample != oversampling && switchGain.getCurrentValue() <= 0.0 && ! switchGain.isSmoothing())
+        {
+            oversampling = oversample;
+            oversampler->reset();
+            bypassDelay.setDelay ((float) getLatency());
+        }
+        switchGain.setTargetValue (oversample == oversampling ? 1.0 : 0.0);
+
         // bypassed: the reference's own bypass path (its latency, nothing else). Both paths
         // run all the time, and switching crossfades between them (BypassFade).
         std::copy (left, left + n, dry[0].data());
@@ -100,6 +134,9 @@ public:
         amountSmoothed.setTargetValue (std::clamp ((double) amount, 0.0, 1.0));
         const bool gliding = amountSmoothed.isSmoothing();
         auto amt = amountAt (amountSmoothed.getCurrentValue());
+        std::array<double, 3> lastGain {};
+
+        // 1. split, detect, and apply each band's gain: the band's L and R before saturation
         for (int i = 0; i < n; ++i)
         {
             if (gliding)
@@ -110,7 +147,6 @@ public:
                 band[k] = split (chans[k], in[k]);
             ++pos;
 
-            double outL = 0.0, outR = 0.0;
             for (size_t b = 0; b < 3; ++b)
             {
                 const auto& bc = model::character.bands[b];
@@ -121,13 +157,55 @@ public:
                                                    : 20.0 * std::log10 (env[b] + 1e-30);
                 const double full = std::pow (10.0, -gainReduction (bc, level) / 20.0);
                 const double g = 1.0 - amt.blend[b] * (1.0 - full);
-                grDb[b] = (float) (20.0 * std::log10 (g));
-                // saturate L and R, then widen: the width acts on the saturated side signal
-                // (the other order distorts wide material 6-13 dB more than the reference)
+                lastGain[b] = g;
                 const double gm = amt.makeup[b] * g;
-                const double l = saturate (gm * (m0 + band[1][b]), amt.saturation[b]);
-                const double r = saturate (gm * (m0 - band[1][b]), amt.saturation[b]);
-                const double mo = 0.5 * (l + r), so = 0.5 * (l - r) * amt.sideWidth[b];
+                preSat[2 * b][(size_t) i] = gm * (m0 + band[1][b]);
+                preSat[2 * b + 1][(size_t) i] = gm * (m0 - band[1][b]);
+                satMix[b][(size_t) i] = amt.saturation[b];
+                sideGain[b][(size_t) i] = amt.sideWidth[b];
+            }
+        }
+        for (size_t b = 0; b < 3; ++b)
+            grDb[b] = (float) (20.0 * std::log10 (lastGain[b]));
+
+        // 2. saturate L and R, then widen: the width acts on the saturated side signal (the
+        //    other order distorts wide material 6-13 dB more than the reference)
+        if (oversampling)
+        {
+            for (int c = 0; c < 6; ++c)
+            {
+                auto* d = osBuffer.getWritePointer (c);
+                for (int i = 0; i < n; ++i) d[i] = (float) preSat[(size_t) c][(size_t) i];
+            }
+            juce::dsp::AudioBlock<float> block (osBuffer.getArrayOfWritePointers(), 6, (size_t) n);
+            auto up = oversampler->processSamplesUp (block);
+            for (size_t c = 0; c < 6; ++c)
+            {
+                auto* d = up.getChannelPointer (c);
+                const auto& mix = satMix[c / 2];
+                for (size_t j = 0; j < up.getNumSamples(); ++j)
+                    d[j] = (float) saturate ((double) d[j], mix[j / 2]);
+            }
+            oversampler->processSamplesDown (block);
+            for (int c = 0; c < 6; ++c)
+            {
+                const auto* d = osBuffer.getReadPointer (c);
+                for (int i = 0; i < n; ++i) preSat[(size_t) c][(size_t) i] = (double) d[i];
+            }
+        }
+        else
+        {
+            for (size_t c = 0; c < 6; ++c)
+                for (int i = 0; i < n; ++i)
+                    preSat[c][(size_t) i] = saturate (preSat[c][(size_t) i], satMix[c / 2][(size_t) i]);
+        }
+        for (int i = 0; i < n; ++i)
+        {
+            double outL = 0.0, outR = 0.0;
+            for (size_t b = 0; b < 3; ++b)
+            {
+                const double l = preSat[2 * b][(size_t) i], r = preSat[2 * b + 1][(size_t) i];
+                const double mo = 0.5 * (l + r), so = 0.5 * (l - r) * sideGain[b][(size_t) i];
                 outL += mo + so;
                 outR += mo - so;
             }
@@ -135,6 +213,13 @@ public:
             right[i] = (float) outR;
         }
         bypassFade.apply (left, right, dry[0].data(), dry[1].data(), n);
+        if (switchGain.isSmoothing() || switchGain.getCurrentValue() < 1.0)
+            for (int i = 0; i < n; ++i)
+            {
+                const auto s = (float) switchGain.getNextValue();
+                left[i] *= s;
+                right[i] *= s;
+            }
     }
 
 private:
@@ -333,4 +418,13 @@ private:
 
     std::array<std::vector<float>, 2> dry; // the bypass path's output
     BypassFade bypassFade;
+
+    // the saturators' input per band and channel (L0 R0 L1 R1 L2 R2), their mix and side gain
+    std::array<std::vector<double>, 6> preSat;
+    std::array<std::vector<double>, 3> satMix, sideGain;
+    std::unique_ptr<juce::dsp::Oversampling<float>> oversampler;
+    juce::AudioBuffer<float> osBuffer;
+    int osLatency = 0;
+    bool oversampling = false;
+    juce::SmoothedValue<double, juce::ValueSmoothingTypes::Linear> switchGain { 1.0 };
 };

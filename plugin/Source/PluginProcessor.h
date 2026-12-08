@@ -78,6 +78,7 @@ private:
     std::atomic<float>* limiterDrive = param (params::limiterDrive);
     std::atomic<float>* limiterBypass = param (params::limiterBypass);
     std::atomic<float>* limiterMode = param (params::limiterMode);
+    std::atomic<float>* oversampling = param (params::oversampling);
 
     void process (juce::AudioBuffer<float>& buffer, bool hostBypassed);
     void processChunk (float* left, float* right, int n);
@@ -101,6 +102,8 @@ private:
     PadDelay fittedPad, cleanPad; // each limiter's output delayed to the longer of the two latencies
     int limiterLatency() const { return std::max (limiter.getLatency(), cleanLimiter.getLatency()); }
     bool cleanMode() const { return limiterMode->load() >= 0.5f; }
+    bool oversample() const { return oversampling->load() >= 0.5f; }
+    int reportedLatency = 0;   // what the host was last told; Character's changes with oversampling
     void startLimiter (int mode, float drive, bool bypassed);
     int heardMode = 0, pendingMode = -1;   // 0 = Fitted, 1 = Clean; pending = warming up or fading in
     int warmLeft = 0, warmExtra = 2400;    // samples until the pending mode's output is valid

@@ -255,7 +255,7 @@ All six faces are embedded (OFL), so the window renders identically on macOS and
 
 A fixed 960 x 600 canvas at 8:5, scaled as a whole between 75% and 200% (segment presets 75 / 100 / 150 / 200, plus a free corner resize locked to the aspect ratio). Nothing reflows; the window is one composition.
 
-- **Header** (0 to 60px): wordmark at the 24px gutter, then the version and the licence notice (AGPL-3.0), both mono in Ink Quiet, and the SOURCE CODE link, 14px apart on the wordmark's baseline. The size segments end flush with the Out board's right edge.
+- **Header** (0 to 60px): wordmark at the 24px gutter, then the version and the licence notice (AGPL-3.0), both mono in Ink Quiet, and the SOURCE CODE link, 14px apart on the wordmark's baseline. At the right, the OVERSAMPLING segments (1× | 2×), then 24px on the SIZE % segments, which end flush with the Out board's right edge.
 - **Tab rail** (above the boards, from y 60): five stage tabs, stepped up toward Character (28 / 32 / 38 / 32 / 28px tall). Ink arrows (1.5px, 7px heads) run from each tab's shoulder to the next board, 12px above the board tops.
 - **Boards** (y 98 to 576): widths 118 / 196 / 260 / 196 / 118 with 6px gaps inside the 24px gutter. Character is the widest board and carries the largest knob (116px). Leaves inset 10px from their board.
 - **Shared rows**: every board places caption, knob, meter caption, meter (158px tall), names, readout and bypass foot on the same y lines, so the chain reads as one row of instruments. One extra row, at y 276 to 300, holds the Limiter's mode segments: no existing row could take a 24px control there, so it sits in the controls zone between the drive value and the meter caption, level with Character's amount value.
@@ -303,7 +303,7 @@ Everything is rectangular with square corners: boards, leaves, bypass keys, size
 - **Hover / Pressed:** outline thickens to 2.25px. **Focus:** 1.5px ink ring 3px outside.
 
 ### Size Segments
-- **Style:** four abutting 39 x 24px ink-outlined segments, mono labels.
+- **Style:** four abutting 39 x 24px ink-outlined segments, mono labels. The two oversampling segments (1×, 2×) are built the same way.
 - **Selected / Pressed:** ink fill, milk label. **Hover:** ink at 10%. **Focus:** inner ring, milk on the selected segment.
 
 ### Mode Segments

@@ -8,6 +8,8 @@
   - Latency: can't drop without changing the sound (Character's band split is 150 of it).
   - Limiter: new Limiter Mode parameter. Fitted (default, unchanged, nulls as before) or Clean, our own mastering design: no measurable bass distortion (was −30 dB), no tail after a hit, true peaks ≤ −0.1 dBTP on a BS.1770-4 meter. Latency is now 214 samples at 48 kHz in both modes (was 179). Benchmark: `measure/limiter_bench.py`.
   - The plugin window has a FITTED | CLEAN switch on the Limiter board.
+  - CPU: only the selected limiter mode runs (whole chain about 1.5 % of one core at 48 kHz, was 3 %).
+  - Optional 2x oversampling of Character's saturators (header switch): aliasing at 44.1 kHz from −42 to −83 dB, 31 samples more latency while on.
 - [ ] Build github page
   - Waiting for the plugin window's design.
 - [x] Describe usage, describe how the processing works

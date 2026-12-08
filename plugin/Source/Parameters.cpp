@@ -54,6 +54,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     layout.add (toggle (limiterBypass, "Limiter Bypass"));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { limiterMode, 1 }, "Limiter Mode", juce::StringArray { "Fitted", "Clean" }, 0));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { oversampling, 1 }, "Oversampling", juce::StringArray { "1x", "2x" }, 0));
     return layout;
 }
 } // namespace params

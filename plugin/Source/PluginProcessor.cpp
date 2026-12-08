@@ -26,6 +26,7 @@ void GoodKnobProcessor::prepareToPlay (double sampleRate, int /*samplesPerBlock*
     characterStage.prepare (sampleRate, chunkSize);
     characterStage.setAmount (character->load());
     characterStage.setBypass (characterBypass->load() >= 0.5f);
+    characterStage.setOversampling (oversample());
     limiter.prepare (sampleRate);
     limiter.setDrive (limiterDrive->load());
     limiter.setBypass (limiterBypass->load() >= 0.5f);
@@ -47,8 +48,9 @@ void GoodKnobProcessor::prepareToPlay (double sampleRate, int /*samplesPerBlock*
 
     const int latency = characterStage.getLatency() + limiterLatency();
     hostDelay.prepare ({ sampleRate, (juce::uint32) chunkSize, 2 });
-    hostDelay.setMaximumDelayInSamples (latency);
+    hostDelay.setMaximumDelayInSamples (characterStage.maxLatency() + limiterLatency());
     hostDelay.setDelay ((float) latency);
+    reportedLatency = latency;
     hostDelay.reset();
     hostFade.prepare (sampleRate, false);
     firstBlock = true;
@@ -145,7 +147,14 @@ void GoodKnobProcessor::processChunk (float* left, float* right, int n)
     eqFade.setTarget (eqBypass->load() >= 0.5f);
     eqFade.apply (left, right, eqDry[0], eqDry[1], n);
 
-    characterStage.process (left, right, n, character->load(), characterBypass->load() >= 0.5f);
+    characterStage.process (left, right, n, character->load(), characterBypass->load() >= 0.5f, oversample());
+    if (const int latency = characterStage.getLatency() + limiterLatency(); latency != reportedLatency)
+    {
+        // oversampling just switched (while Character's output was faded out)
+        reportedLatency = latency;
+        hostDelay.setDelay ((float) latency);
+        setLatencySamples (latency);
+    }
     // limiter: the selected mode runs, delayed to the longer of the two latencies. On a switch
     // the other mode starts fresh alongside it; once its output is valid the two crossfade,
     // and when the fade has settled the old one stops.
