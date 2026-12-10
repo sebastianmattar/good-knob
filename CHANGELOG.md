@@ -3,7 +3,7 @@
 What changed in each version of Good Knob. The notes of each release on GitHub are taken from
 its section here.
 
-## Unreleased
+## 0.3.0 (2026-12-10)
 
 ### Added
 
