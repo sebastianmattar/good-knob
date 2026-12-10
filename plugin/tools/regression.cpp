@@ -13,7 +13,7 @@
 
 namespace
 {
-constexpr double sampleRate = 48000.0;
+constexpr double testRate = 48000.0;
 constexpr int blockSize = 512, length = 19200;   // 0.4 s
 // Differences between compilers' maths libraries null around -130 dB; a real change to the
 // sound is far above this.
@@ -48,7 +48,7 @@ juce::AudioBuffer<float> testSignal()
     auto noise = [&state] { state = state * 1664525u + 1013904223u; return (float) ((double) state / 4294967296.0 * 2.0 - 1.0); };
     for (int i = 0; i < length; ++i)
     {
-        const double t = i / sampleRate;
+        const double t = i / testRate;
         const double env = 0.3 + 0.7 * std::sin (juce::MathConstants<double>::pi * t / 0.4);
         const double hit = std::fmod (t, 0.1) < 0.004 ? 0.8 * std::sin (2.0 * juce::MathConstants<double>::pi * 180.0 * t) : 0.0;
         const double common = env * (0.45 * std::sin (2.0 * juce::MathConstants<double>::pi * 55.0 * t)
@@ -67,7 +67,7 @@ juce::AudioBuffer<float> render (const Case& c, const juce::AudioBuffer<float>& 
         auto* p = proc.apvts.getParameter (id);
         p->setValueNotifyingHost (p->convertTo0to1 (value));
     }
-    proc.prepareToPlay (sampleRate, blockSize);
+    proc.prepareToPlay (testRate, blockSize);
     juce::AudioBuffer<float> out (input);
     juce::MidiBuffer midi;
     for (int start = 0; start < length; start += blockSize)
@@ -155,17 +155,17 @@ bool integratedLoudness()
 {
     bs1770::ShortTermLoudness meter;
     bs1770::IntegratedLoudness integrated;
-    meter.prepare (sampleRate);
+    meter.prepare (testRate);
     integrated.reset();
     const std::pair<double, double> parts[] = { { -72.0, 10.0 }, { -36.0, 10.0 }, { -23.0, 20.0 }, { -36.0, 10.0 }, { -72.0, 10.0 } };
     double phase = 0.0;
     for (auto [db, seconds] : parts)
     {
         const double a = std::pow (10.0, db / 20.0);
-        for (int i = 0; i < (int) (seconds * sampleRate); ++i)
+        for (int i = 0; i < (int) (seconds * testRate); ++i)
         {
             const double x = a * std::sin (phase);
-            phase = std::fmod (phase + 2.0 * juce::MathConstants<double>::pi * 1000.0 / sampleRate, 2.0 * juce::MathConstants<double>::pi);
+            phase = std::fmod (phase + 2.0 * juce::MathConstants<double>::pi * 1000.0 / testRate, 2.0 * juce::MathConstants<double>::pi);
             meter.push (x, x);
             if (meter.takeUpdate()) integrated.add (meter.momentaryMeanSquare());
         }
@@ -262,7 +262,7 @@ bool presetsLoad (const juce::AudioBuffer<float>& input)
 
         // true peaks on the test signal, Match Loudness off
         set (params::matchLoudness, 0.0f);
-        proc.prepareToPlay (sampleRate, blockSize);
+        proc.prepareToPlay (testRate, blockSize);
         juce::AudioBuffer<float> out (input);
         juce::MidiBuffer midi;
         for (int start = 0; start < length; start += blockSize)
@@ -329,8 +329,8 @@ struct HighPass
         }
     };
     using AC = juce::dsp::IIR::ArrayCoefficients<double>;
-    Section sections[4] { { AC::makeHighPass (sampleRate, 5000.0, 0.5098) }, { AC::makeHighPass (sampleRate, 5000.0, 0.6013) },
-                          { AC::makeHighPass (sampleRate, 5000.0, 0.9000) }, { AC::makeHighPass (sampleRate, 5000.0, 2.5629) } };
+    Section sections[4] { { AC::makeHighPass (testRate, 5000.0, 0.5098) }, { AC::makeHighPass (testRate, 5000.0, 0.6013) },
+                          { AC::makeHighPass (testRate, 5000.0, 0.9000) }, { AC::makeHighPass (testRate, 5000.0, 2.5629) } };
     double run (double x)
     {
         for (auto& s : sections) x = s.run (x);
@@ -344,7 +344,7 @@ struct HighPass
 bool eqAutomation()
 {
     ThreeBandEq eq;
-    eq.prepare (sampleRate);
+    eq.prepare (testRate);
     HighPass hp;
     const int jumpAt = 47 * blockSize, total = 94 * blockSize;
     double before = 0.0, after = 0.0;
@@ -353,7 +353,7 @@ bool eqAutomation()
     {
         for (int i = 0; i < blockSize; ++i)
         {
-            const double t = (start + i) / sampleRate;
+            const double t = (start + i) / testRate;
             l[(size_t) i] = r[(size_t) i] = (float) (0.25 * std::sin (2.0 * juce::MathConstants<double>::pi * 80.0 * t)
                                                      + 0.25 * std::sin (2.0 * juce::MathConstants<double>::pi * 600.0 * t));
         }
@@ -402,7 +402,7 @@ bool controlsDontClick()
         GoodKnobProcessor proc;
         auto set = [&proc] (const char* id, float v) { auto* p = proc.apvts.getParameter (id); p->setValueNotifyingHost (p->convertTo0to1 (v)); };
         for (auto [id, v] : j.base) set (id, v);
-        proc.prepareToPlay (sampleRate, blockSize);
+        proc.prepareToPlay (testRate, blockSize);
         juce::AudioBuffer<float> block (2, blockSize);
         juce::MidiBuffer midi;
         HighPass hp;
@@ -412,7 +412,7 @@ bool controlsDontClick()
             if (start == jumpAt) set (j.id, j.to);
             for (int i = 0; i < blockSize; ++i)
             {
-                const double t = (start + i) / sampleRate;
+                const double t = (start + i) / testRate;
                 const auto x = (float) (a * std::sin (2.0 * juce::MathConstants<double>::pi * 60.0 * t)
                                         + a * std::sin (2.0 * juce::MathConstants<double>::pi * 200.0 * t));
                 block.setSample (0, i, x);
