@@ -350,4 +350,16 @@ struct Snapshots final : juce::JUCEApplication
     std::thread steps;
 };
 
+#if JUCE_WINDOWS
+// The plugin's JUCE code is built for windowed apps, whose start-up reads the command line
+// itself and is called from WinMain; gksnap is a console program, so it calls that from main.
+static juce::JUCEApplicationBase* createSnapshots() { return new Snapshots(); }
+
+int main()
+{
+    juce::JUCEApplicationBase::createInstance = &createSnapshots;
+    return juce::JUCEApplicationBase::main();
+}
+#else
 START_JUCE_APPLICATION (Snapshots)
+#endif

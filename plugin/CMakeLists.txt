@@ -136,8 +136,6 @@ goodknob_tool(gkbench tools/bench.cpp)
 # Window snapshots (tools/snapshot.cpp): renders the editor offscreen to PNG, one file per state.
 #   cmake --build <build> --target gksnap, then gksnap <outDir>
 goodknob_tool(gksnap tools/snapshot.cpp)
-# a JUCE app with a console: _CONSOLE makes START_JUCE_APPLICATION define main, not WinMain
-target_compile_definitions(gksnap PRIVATE $<$<PLATFORM_ID:Windows>:_CONSOLE>)
 
 # Warnings as errors in Good Knob's own files (and the headers they include), not in JUCE's
 # modules, which build inside the same targets, or in the CLAP wrapper.
