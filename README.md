@@ -10,6 +10,26 @@ results. Nothing is decompiled or copied; the name, UI and code are our own.
 
 ![Good Knob's window: the chain In, EQ, Character, Limiter and Out as five coloured boards, each with its knobs, meters and bypass key](docs/window.png)
 
+## What it does
+
+In plain terms, Good Knob makes a mix denser, more even and a little wider, then makes it
+loud without clipping. Apart from the gain and the limiter, that is Character's work. It splits
+the sound into three ranges and treats each differently:
+
+- **The bass** (below 160 Hz) is lifted and held steady: turned up by up to 2.8 dB, less as it
+  gets louder, and the gain lets go over about 3 seconds, so the low end doesn't pump.
+- **The middle** (160 Hz to 2.5 kHz: vocals, guitars, the body of the drums) is levelled slowly.
+  Quiet passages come up by up to 3.6 dB and loud ones come down, but it takes about a third of
+  a second to react, so drum hits pass through.
+- **The top** (above 2.5 kHz: cymbals, sibilance, air) only has its loud peaks caught, within a
+  millisecond, and it is widened by 3 dB on the side signal.
+- **All three** pass a gentle saturator that rounds off the loudest moments and adds harmonics.
+  Quiet material is almost untouched, so you hear more of it the harder you drive Input Gain.
+
+These figures are for the default amount of 100 %. The Character knob scales all of it, and
+above 125 % the middle widens too ([Using Good Knob](#using-good-knob) has the details). The EQ
+does nothing until you turn it.
+
 ## Controls
 
 | Control | Range | Default |
