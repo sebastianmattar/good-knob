@@ -31,7 +31,9 @@ jobs:
       matrix:
         include:
           - name: macOS
-            os: macos-latest
+            # Intel: GitHub's Apple Silicon runners were short of capacity (December 2026); the
+            # build is universal (arm64 and x86_64) either way
+            os: macos-15-intel
             configure: >-
               -DCMAKE_BUILD_TYPE=Release
               "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
