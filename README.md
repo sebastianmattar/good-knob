@@ -178,7 +178,7 @@ The Clean limiter mode is our own design, so it has no null depth.
 
 ## Status
 
-Version 0.2.0, still in development; what changed is in [CHANGELOG.md](CHANGELOG.md). Every
+Version 0.3.0, still in development; what changed is in [CHANGELOG.md](CHANGELOG.md). Every
 push is built for macOS, Windows and Linux and checked with pluginval (strictness 10),
 clap-validator, Apple's auval and a regression test of the sound, and the installers are
 installed on each runner. The macOS builds have been used in DAWs; the Windows, Linux and CLAP
@@ -188,8 +188,7 @@ builds haven't been tried in one yet.
 
 The [Releases page](https://github.com/sebastianmattar/good-knob/releases) has installers for
 macOS (VST3, AU, CLAP and Standalone; Apple Silicon and Intel) and Windows (VST3, CLAP and
-Standalone), and zips for macOS, Windows and Linux. The installers start with the release
-after 0.2.0.
+Standalone), and zips for macOS, Windows and Linux. The installers start with 0.3.0.
 
 **macOS installer.** Open `Good-Knob-x.y.z-macOS.pkg`. It isn't notarized, so the first time
 open System Settings, Privacy & Security, and click Open Anyway (on macOS 14 and earlier,

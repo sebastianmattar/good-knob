@@ -23,8 +23,7 @@ the Releases page with that version's section of CHANGELOG.md as the notes.
    Loudness, tooltips, the smallest and largest sizes) to the same folder; look through them
    for anything that changed by accident.
 4. **Website.** In `docs/index.html`, update the version (the DATASHEET line and the DOWNLOAD
-   button), and the formats and install steps if they changed (the first release with the
-   installers needs the install steps rewritten for them, as in the README). Update the version in the
+   button), and the formats and install steps if they changed. Update the version in the
    README's Status section too.
 5. **Tag.** Commit, then tag and push:
 
