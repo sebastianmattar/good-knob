@@ -172,7 +172,7 @@ public:
     {
         double e = 0.0, n = 0.0;
         for (size_t i = 0; i < numBins; ++i) { e += energy[i]; n += (double) counts[i]; }
-        if (n == 0.0) return -HUGE_VAL;
+        if (n <= 0.0) return -HUGE_VAL;   // a sum of counts: never below 0
         const double gate = loudness (e / n) - 10.0;
         e = n = 0.0;
         for (size_t i = 0; i < numBins; ++i)

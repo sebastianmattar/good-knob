@@ -181,10 +181,24 @@ struct CleanLimiterConfig
     int truePeakOversampling = 8;
     int truePeakTapsPerPhase = 32;
     double truePeakKaiserBeta = 8.0;
+    bool slowStage = true;
+};
+
+// Ours: the true-peak ceiling after the Fitted mode, which on its own lets true peaks pass by
+// up to +1.9 dBTP. Clean's estimator and S-shaped ramp with a short hold and release and no
+// slow stage, so it only acts around the overs; its look-ahead is the room Fitted leaves before
+// Clean's latency (19 samples at 48 kHz), so it adds none. Chosen with gkbench's FITTED CEILING
+// section: of holds 0-20 ms and releases 2-15 ms, all hold -0.1 dBTP; shorter ones change
+// Fitted's sound least (the difference is -32 to -39 dB on the loud mix at drive 5).
+struct FittedCeilingConfig
+{
+    double holdMs = 2.0;
+    double fastReleaseMs = 5.0;
 };
 
 inline constexpr EqConfig eq {};
 inline constexpr CharacterConfig character {};
 inline constexpr LimiterConfig limiter {};
 inline constexpr CleanLimiterConfig cleanLimiter {};
+inline constexpr FittedCeilingConfig fittedCeiling {};
 } // namespace model

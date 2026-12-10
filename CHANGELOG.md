@@ -17,13 +17,42 @@ its section here.
 - **Integrated loudness** (INT) on the In and Out boards, gated as ITU-R BS.1770 says and
   measured from the start of playback, and the input's short-term loudness on the In board,
   with OUT−IN: how much louder the output is than the input.
+- **A ceiling for the Fitted limiter**: the CEILING key, on by default. Fitted's true peaks,
+  which passed its ceiling by up to +1.9 dBTP on loud noise, now stay at or below −0.1 dBTP on
+  a BS.1770-4 meter. It takes up to 2 dB off loud noise and 1 dB off a loud mix, and adds no
+  latency. Off, Fitted is the limiter exactly as fitted; sessions saved with earlier versions
+  load with it off, in both A and B.
+- **Presets**: Default, Gentle glue, Warm, Bright, Loud master, Clean master, Streaming master
+  (true peaks at −1 dBTP) and Character only, in the PRESET menu at the bottom left and in the
+  DAW's preset menu (AU factory presets, VST3 programs). A preset sets the sound, not
+  Oversampling, Match Loudness or Bypass, and loading one can be undone.
+- **gkbench**, a measuring tool for the source build: true peaks, aliasing, distortion, clicks,
+  sample rates and CPU, in one report.
 
 ### Changed
 
+- **Oversampling 2× is now the default**, so Character's saturation aliases far less at 44.1
+  and 48 kHz. It adds 31 samples of latency (245 in all at 48 kHz) and about 0.8 % of a CPU
+  core. 1× is still there, and is still the fitted sound; sessions saved with earlier versions
+  keep their setting.
 - The true peak on the Out board now also measures from the start of playback; clicking
   either board's readouts starts INT and dBTP again.
 - In CLAP hosts, the Bypass key is now the same switch as the DAW's bypass for the plugin, as
   it already was in VST3 and AU hosts.
+- The limiters' true-peak estimators take half the CPU time they did, with the same output to
+  the bit. At its defaults Good Knob uses about 2.6 % of a CPU core at 48 kHz on an Apple M1
+  Pro.
+
+### Fixed
+
+- Automating an EQ gain clicked, because the filters changed in one step per block. A change
+  now glides over 20 ms, with the filter designed anew for every sample: a 12 dB jump leaves a
+  −33 dB click no more, only the steady floor above 5 kHz.
+- Switching Oversampling, a bypass, Limiter Mode or Match Loudness, and jumps of Output Gain or
+  Character, left faint clicks, up to −59 dB above 5 kHz (Oversampling), because their fades
+  were straight lines, whose corners click. Every fade and glide now follows one smooth curve,
+  which keeps moving smoothly when automation changes its target midway; all of them stay
+  below −100 dB, at the floor of the steady sound.
 
 ## 0.2.0 (2026-12-08)
 

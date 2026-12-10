@@ -1,8 +1,9 @@
 // Regression test for Good Knob's sound: a fixed, generated test signal through the processor
 // at several settings, compared with stored outputs of this plugin itself (plugin/tests/golden).
 // `check` also makes sure Compare A | B survives saving and loading the plugin's state, that
-// undo and redo step through the window's changes, and that integrated loudness gates as
-// BS.1770 says (EBU Tech 3341, test 4).
+// undo and redo step through the window's changes, that integrated loudness gates as
+// BS.1770 says (EBU Tech 3341, test 4), that EQ automation and jumps of the controls don't
+// click, that the presets load as they should, and that older sessions keep their sound.
 // Usage: gkregress check <goldenDir>   exit 1 when any case drifts above the tolerance
 //        gkregress write <goldenDir>   after an intentional change to the sound
 #include "PluginProcessor.h"
@@ -30,11 +31,13 @@ const std::vector<Case> cases {
     { "character-200", { { params::character, 1.0f } } },
     { "eq", { { params::eqLow, 6.0f }, { params::eqMid, -4.0f }, { params::eqHigh, 3.0f } } },
     { "clean-limiter", { { params::limiterMode, 1.0f }, { params::limiterDrive, 12.0f } } },
-    { "oversampling-2x", { { params::oversampling, 1.0f }, { params::character, 1.0f } } },
+    { "oversampling-1x", { { params::oversampling, 0.0f }, { params::character, 1.0f } } },   // the fitted sound
     { "bypassed", { { params::eqBypass, 1.0f }, { params::characterBypass, 1.0f }, { params::limiterBypass, 1.0f } } },
     { "input-12", { { params::inputGain, 12.0f } } },
     { "match-loudness", { { params::matchLoudness, 1.0f } } },
     { "bypass", { { params::bypass, 1.0f }, { params::character, 1.0f } } },   // the input, delayed by the latency
+    // the fitted sound, as 0.2.0's defaults were: Oversampling 1x and no ceiling after Fitted
+    { "fitted-sound", { { params::oversampling, 0.0f }, { params::limiterCeiling, 0.0f } } },
 };
 
 // Bass, a tone, noise from a fixed generator and a few hits, rising and falling in level.
@@ -173,6 +176,263 @@ bool integratedLoudness()
               << " LUFS (-23.0 +/- 0.1)\n";
     return ok;
 }
+
+// 0.3.0 made Oversampling 2x the default and added the Fitted mode's ceiling, on by default. A
+// session stores every parameter, untouched ones included, so one saved at 1x (0.2.0's default)
+// still loads at 1x; one saved before the ceiling existed (no state version, no value for it)
+// loads with it off, in the other compare slot too. Both sound as they did. A session saved now
+// loads as it was saved.
+bool oldSessionsKeepTheirSound()
+{
+    auto on = [] (GoodKnobProcessor& p, const char* id) { return p.apvts.getRawParameterValue (id)->load() > 0.5f; };
+    GoodKnobProcessor fresh;
+    fresh.selectCompareSlot (1);   // A, as it was, is now the stored slot
+    juce::MemoryBlock state;
+    fresh.getStateInformation (state);
+    auto xml = juce::AudioProcessor::getXmlFromBinary (state.getData(), (int) state.getSize());
+    juce::XmlElement* param = nullptr;
+    for (auto* e : xml->getChildWithTagNameIterator ("PARAM"))
+        if (e->getStringAttribute ("id") == params::oversampling) param = e;
+    const bool stored = param != nullptr && param->hasAttribute ("value");
+    bool kept = false, noCeiling = false, current = false;
+    if (stored)
+    {
+        GoodKnobProcessor now;
+        now.setStateInformation (state.getData(), (int) state.getSize());
+        now.selectCompareSlot (0);
+        current = on (now, params::oversampling) && on (now, params::limiterCeiling);
+
+        // as a 0.2.0 session: no version, at its default 1x, and no ceiling in either slot
+        xml->removeAttribute ("stateVersion");
+        param->setAttribute ("value", 0.0);
+        for (auto* e : xml->getChildWithTagNameIterator ("PARAM"))
+            if (e->getStringAttribute ("id") == params::limiterCeiling) { xml->removeChildElement (e, true); break; }
+        if (auto* slot = xml->getChildByName ("CompareSlot")) slot->removeAttribute (params::limiterCeiling);
+        juce::MemoryBlock old;
+        juce::AudioProcessor::copyXmlToBinary (*xml, old);
+        GoodKnobProcessor loaded;
+        kept = on (loaded, params::oversampling);   // 2x before loading
+        loaded.setStateInformation (old.getData(), (int) old.getSize());
+        kept = kept && ! on (loaded, params::oversampling);
+        noCeiling = on (fresh, params::limiterCeiling) && ! on (loaded, params::limiterCeiling);   // on in a new one
+        loaded.selectCompareSlot (0);
+        noCeiling = noCeiling && ! on (loaded, params::limiterCeiling);
+    }
+    const bool ok = stored && kept && noCeiling && current;
+    std::cout << (ok ? "ok    " : "FAIL  ") << "older sessions: untouched values saved " << (stored ? "ok" : "missing")
+              << ", a 1x session stays 1x " << (kept ? "ok" : "wrong") << ", one from before the ceiling loads without it "
+              << (noCeiling ? "ok" : "wrong") << ", a session saved now loads as saved " << (current ? "ok" : "wrong") << "\n";
+    return ok;
+}
+
+// Presets: each sets exactly its values and the defaults for the rest of a compare slot, leaves
+// Oversampling and Match Loudness alone, is one undo step, and keeps its promise on the test
+// signal (true peaks at or below -0.1 dBTP, -1 dBTP for Streaming master; Character only has no
+// limiter). A host asking again for the current program changes nothing, and a saved session
+// keeps both its tweaks and its current preset.
+bool presetsLoad (const juce::AudioBuffer<float>& input)
+{
+    const auto& slot = params::soundSettings;
+    const auto& all = presets::all();
+    bool values = true, kept = true, undo = true, peaks = true, names = true, host = true, session = true;
+    juce::String worst;
+    for (int i = 0; i < (int) all.size(); ++i)
+    {
+        GoodKnobProcessor proc;
+        auto set = [&proc] (const char* id, float v) { auto* q = proc.apvts.getParameter (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
+        auto get = [&proc] (const char* id) { return proc.apvts.getRawParameterValue (id)->load(); };
+        set (params::oversampling, 0.0f);
+        set (params::matchLoudness, 1.0f);
+        set (params::eqMid, 3.0f);   // a setting of the user's, which the preset replaces
+        proc.loadPreset (i);
+        for (auto* id : slot)
+        {
+            auto* q = proc.apvts.getParameter (id);
+            float want = q->convertFrom0to1 (q->getDefaultValue());
+            for (auto [pid, v] : all[(size_t) i].values)
+                if (juce::String (pid) == id) want = v;
+            if (std::abs (get (id) - want) > 1e-4f) { values = false; worst = juce::String (all[(size_t) i].name) + " " + id; }
+        }
+        values = values && proc.matchingPreset() == i && proc.getCurrentProgram() == i;
+        kept = kept && get (params::oversampling) < 0.5f && get (params::matchLoudness) > 0.5f;
+        names = names && proc.getProgramName (i) == all[(size_t) i].name && proc.getProgramName (i).isNotEmpty();
+        proc.history.undo();
+        undo = undo && std::abs (get (params::eqMid) - 3.0f) < 1e-4f && proc.getCurrentProgram() == 0;
+        proc.history.redo();
+
+        // true peaks on the test signal, Match Loudness off
+        set (params::matchLoudness, 0.0f);
+        proc.prepareToPlay (sampleRate, blockSize);
+        juce::AudioBuffer<float> out (input);
+        juce::MidiBuffer midi;
+        for (int start = 0; start < length; start += blockSize)
+        {
+            juce::AudioBuffer<float> block (out.getArrayOfWritePointers(), 2, start, std::min (blockSize, length - start));
+            proc.processBlock (block, midi);
+        }
+        bs1770::TruePeakMeter meter;
+        double tp = 0.0;
+        for (int k = 0; k < length; ++k) tp = std::max (tp, meter.push (out.getSample (0, k), out.getSample (1, k)));
+        const double tpDb = 20.0 * std::log10 (std::max (tp, 1e-12));
+        const juce::String name (all[(size_t) i].name);
+        const double limit = name == "Streaming master" ? -0.999 : name == "Character only" ? 1000.0 : -0.099;
+        if (tpDb > limit || ! std::isfinite (tpDb)) { peaks = false; worst = name + " at " + juce::String (tpDb, 2) + " dBTP"; }
+
+        // the host asks for this program again after a tweak: nothing changes
+        set (params::eqHigh, -2.0f);
+        proc.setCurrentProgram (i);
+        host = host && std::abs (get (params::eqHigh) + 2.0f) < 1e-4f;
+
+        // saved and loaded: the tweak and the current preset survive
+        juce::MemoryBlock state;
+        proc.getStateInformation (state);
+        GoodKnobProcessor loaded;
+        loaded.setStateInformation (state.getData(), (int) state.getSize());
+        session = session && loaded.getCurrentProgram() == i
+                  && std::abs (loaded.apvts.getRawParameterValue (params::eqHigh)->load() + 2.0f) < 1e-4f;
+    }
+    // another program from the host loads it, once its call has returned
+    GoodKnobProcessor proc;
+    proc.setCurrentProgram (4);
+    proc.loadPendingProgram();
+    host = host && proc.getCurrentProgram() == 4 && proc.matchingPreset() == 4;
+    // a state loaded before a pending program change wins
+    juce::MemoryBlock state;
+    proc.getStateInformation (state);
+    proc.setCurrentProgram (6);
+    proc.setStateInformation (state.getData(), (int) state.getSize());
+    proc.loadPendingProgram();
+    host = host && proc.getCurrentProgram() == 4 && proc.matchingPreset() == 4;
+
+    const bool ok = values && kept && undo && peaks && names && host && session;
+    std::cout << (ok ? "ok    " : "FAIL  ") << "presets: " << (int) all.size() << " load their values " << (values ? "ok" : "wrong")
+              << ", leave Oversampling and Match Loudness " << (kept ? "ok" : "changed") << ", undo " << (undo ? "ok" : "wrong")
+              << ", true peaks " << (peaks ? "ok" : "over") << ", names " << (names ? "ok" : "wrong")
+              << ", host programs " << (host ? "ok" : "wrong") << ", sessions " << (session ? "ok" : "wrong")
+              << (ok ? juce::String() : " (" + worst + ")") << "\n";
+    return ok;
+}
+
+// An 8th-order Butterworth high-pass at 5 kHz, to find clicks next to low tones.
+struct HighPass
+{
+    struct Section   // transposed direct form II; c = { b0, b1, b2, a0, a1, a2 }
+    {
+        std::array<double, 6> c;
+        double s1 = 0, s2 = 0;
+        double run (double x)
+        {
+            const double y = c[0] / c[3] * x + s1;
+            s1 = c[1] / c[3] * x - c[4] / c[3] * y + s2;
+            s2 = c[2] / c[3] * x - c[5] / c[3] * y;
+            return y;
+        }
+    };
+    using AC = juce::dsp::IIR::ArrayCoefficients<double>;
+    Section sections[4] { { AC::makeHighPass (sampleRate, 5000.0, 0.5098) }, { AC::makeHighPass (sampleRate, 5000.0, 0.6013) },
+                          { AC::makeHighPass (sampleRate, 5000.0, 0.9000) }, { AC::makeHighPass (sampleRate, 5000.0, 2.5629) } };
+    double run (double x)
+    {
+        for (auto& s : sections) x = s.run (x);
+        return x;
+    }
+};
+
+// EQ automation without clicks: 80 Hz and 600 Hz tones while the low shelf jumps from -6 to +6 dB
+// and the bell from +6 to -6 dB at a block boundary. A smooth gain change only moves the tones'
+// levels; a click is broadband, so it shows above 5 kHz (an 8th-order Butterworth high-pass).
+bool eqAutomation()
+{
+    ThreeBandEq eq;
+    eq.prepare (sampleRate);
+    HighPass hp;
+    const int jumpAt = 47 * blockSize, total = 94 * blockSize;
+    double before = 0.0, after = 0.0;
+    std::vector<float> l ((size_t) blockSize), r ((size_t) blockSize);
+    for (int start = 0; start < total; start += blockSize)
+    {
+        for (int i = 0; i < blockSize; ++i)
+        {
+            const double t = (start + i) / sampleRate;
+            l[(size_t) i] = r[(size_t) i] = (float) (0.25 * std::sin (2.0 * juce::MathConstants<double>::pi * 80.0 * t)
+                                                     + 0.25 * std::sin (2.0 * juce::MathConstants<double>::pi * 600.0 * t));
+        }
+        const bool jumped = start >= jumpAt;
+        eq.process (l.data(), r.data(), blockSize, jumped ? 6.0f : -6.0f, jumped ? -6.0f : 6.0f, 0.0f);
+        for (int i = 0; i < blockSize; ++i)
+        {
+            const double y = hp.run (l[(size_t) i]);
+            if (start + i > jumpAt / 2) (jumped ? after : before) = std::max (jumped ? after : before, std::abs (y));
+        }
+    }
+    const double clickDb = 20.0 * std::log10 (std::max (after, 1e-12) / 0.5);   // relative to the tones' peak
+    const double floorDb = 20.0 * std::log10 (std::max (before, 1e-12) / 0.5);
+    const bool ok = clickDb < -120.0;
+    std::cout << (ok ? "ok    " : "FAIL  ") << "EQ automation: a 12 dB jump leaves " << juce::String (clickDb, 1)
+              << " dB above 5 kHz (steady: " << juce::String (floorDb, 1) << " dB; limit -120 dB)\n";
+    return ok;
+}
+
+// No control clicks when it jumps: 60 Hz and 200 Hz tones at -18 dBFS each through the whole
+// plugin while one control jumps at a block boundary. Above 5 kHz, nothing from the jump on may
+// reach -100 dB against the tones (the steady chain shows -108 to -128 dB there). Left out:
+// Input Gain, the EQ low shelf and the limiter's own controls, whose jumps change how hard the
+// tones hit Character and the limiter, which then react as they would to music.
+bool controlsDontClick()
+{
+    struct Jump { const char* name; std::vector<std::pair<const char*, float>> base; const char* id; float to; };
+    const std::vector<Jump> jumps {
+        { "Output Gain", {}, params::outputGain, -6.0f },
+        { "EQ Mid", { { params::eqMid, 6.0f } }, params::eqMid, -6.0f },
+        { "EQ High", { { params::eqHigh, -6.0f } }, params::eqHigh, 6.0f },
+        { "Character", { { params::character, 0.0f } }, params::character, 1.0f },
+        { "Limiter Mode", {}, params::limiterMode, 1.0f },
+        { "Oversampling", {}, params::oversampling, 0.0f },
+        { "EQ bypass", { { params::eqLow, 6.0f } }, params::eqBypass, 1.0f },
+        { "Character bypass", {}, params::characterBypass, 1.0f },
+        { "Bypass", {}, params::bypass, 1.0f },
+        { "Match Loudness", {}, params::matchLoudness, 1.0f },
+    };
+    const double a = std::pow (10.0, -18.0 / 20.0);
+    const int jumpAt = 24 * blockSize, total = 64 * blockSize;
+    double worst = -1000.0;
+    juce::String worstName;
+    for (const auto& j : jumps)
+    {
+        GoodKnobProcessor proc;
+        auto set = [&proc] (const char* id, float v) { auto* p = proc.apvts.getParameter (id); p->setValueNotifyingHost (p->convertTo0to1 (v)); };
+        for (auto [id, v] : j.base) set (id, v);
+        proc.prepareToPlay (sampleRate, blockSize);
+        juce::AudioBuffer<float> block (2, blockSize);
+        juce::MidiBuffer midi;
+        HighPass hp;
+        double peak = 0.0;
+        for (int start = 0; start < total; start += blockSize)
+        {
+            if (start == jumpAt) set (j.id, j.to);
+            for (int i = 0; i < blockSize; ++i)
+            {
+                const double t = (start + i) / sampleRate;
+                const auto x = (float) (a * std::sin (2.0 * juce::MathConstants<double>::pi * 60.0 * t)
+                                        + a * std::sin (2.0 * juce::MathConstants<double>::pi * 200.0 * t));
+                block.setSample (0, i, x);
+                block.setSample (1, i, x);
+            }
+            proc.processBlock (block, midi);
+            for (int i = 0; i < blockSize; ++i)
+            {
+                const double y = std::abs (hp.run (block.getSample (0, i)));
+                if (start >= jumpAt) peak = std::max (peak, y);
+            }
+        }
+        const double peakDb = 20.0 * std::log10 (std::max (peak, 1e-12) / (2.0 * a));
+        if (peakDb > worst) { worst = peakDb; worstName = j.name; }
+    }
+    const bool ok = worst < -100.0;
+    std::cout << (ok ? "ok    " : "FAIL  ") << "no clicks: " << (int) jumps.size() << " controls jumped, the loudest above 5 kHz ("
+              << worstName << ") at " << juce::String (worst, 1) << " dB (limit -100 dB)\n";
+    return ok;
+}
 } // namespace
 
 int main (int argc, char** argv)
@@ -231,6 +491,10 @@ int main (int argc, char** argv)
         failed += compareSetsRoundTrip() ? 0 : 1;
         failed += undoRedo() ? 0 : 1;
         failed += integratedLoudness() ? 0 : 1;
+        failed += eqAutomation() ? 0 : 1;
+        failed += controlsDontClick() ? 0 : 1;
+        failed += presetsLoad (input) ? 0 : 1;
+        failed += oldSessionsKeepTheirSound() ? 0 : 1;
     }
     return failed == 0 ? 0 : 1;
 }

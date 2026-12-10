@@ -13,14 +13,11 @@
 class SettingsHistory final : private juce::AudioProcessorParameter::Listener
 {
 public:
-    SettingsHistory (juce::AudioProcessorValueTreeState& state, std::initializer_list<const char*> ids)
+    template <typename Ids>
+    SettingsHistory (juce::AudioProcessorValueTreeState& state, const Ids& ids, std::initializer_list<const char*> more = {})
     {
-        for (auto* id : ids)
-            if (auto* p = state.getParameter (id))
-            {
-                p->addListener (this);
-                watched[p->getParameterIndex()] = p;
-            }
+        for (auto* id : ids) watch (state, id);
+        for (auto* id : more) watch (state, id);
     }
     ~SettingsHistory() override
     {
@@ -60,6 +57,15 @@ public:
     void clearLater() { stale.store (true); }
 
 private:
+    void watch (juce::AudioProcessorValueTreeState& state, const char* id)
+    {
+        if (auto* p = state.getParameter (id))
+        {
+            p->addListener (this);
+            watched[p->getParameterIndex()] = p;
+        }
+    }
+
     // One control's change, replayed as a gesture so the host records it like a move of the control.
     struct Change final : juce::UndoableAction
     {

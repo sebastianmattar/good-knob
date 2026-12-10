@@ -2,15 +2,18 @@
 
 #include <juce_dsp/juce_dsp.h>
 
+#include "Glide.h"
 #include "ModelConfig.h"
+#include "PhaseBank.h"
 
-// Stereo-linked true-peak look-ahead limiter; the algorithm is described in ModelConfig.h
-// (LimiterConfig) and prototyped in measure/fit.py. All envelope maths is in double.
+// The Fitted limiter mode, the one fitted to the reference: a stereo-linked true-peak look-ahead
+// limiter. The algorithm is described in ModelConfig.h (LimiterConfig) and prototyped in
+// measure/fit.py. All envelope maths is in double.
 //
 // Latency = tpHalf (the true-peak interpolator looks 8 samples ahead) + attack look-ahead.
 // Each input sample n_in yields the true peak of n_in - tpHalf and the output of
 // n_in - latency, so the envelope always sees `need` up to (output index) + attack.
-class TruePeakLimiter
+class FittedLimiter
 {
 public:
     void prepare (double sampleRate)
@@ -49,7 +52,7 @@ public:
     int getLatency() const { return tpHalf + attack; }
 
     // Jump to a drive setting without the 20 ms ramp (after prepare / a transport reset).
-    void setDrive (float driveDb) { drive.setCurrentAndTargetValue (juce::Decibels::decibelsToGain ((double) driveDb)); }
+    void setDrive (float driveDb) { drive.setCurrentAndTargetValue ((double) driveDb); }
 
     // Jump to bypassed or not without the 20 ms crossfade (after prepare / a transport reset).
     void setBypass (bool bypassed) { bypassFade.setCurrentAndTargetValue (bypassed ? 1.0 : 0.0); }
@@ -59,7 +62,7 @@ public:
 
     void process (float* left, float* right, int numSamples, float driveDb, bool bypassed)
     {
-        drive.setTargetValue (juce::Decibels::decibelsToGain ((double) driveDb));
+        drive.setTargetValue ((double) driveDb);
         bypassFade.setTargetValue (bypassed ? 1.0 : 0.0);
         const int lat = getLatency();
         blockMaxEnv = 1.0;
@@ -89,8 +92,8 @@ public:
             // crossfades between them over 20 ms, so it doesn't click.
             const double b = bypassFade.getNextValue();
             const double wl = audio[0][slot] / e * trim, wr = audio[1][slot] / e * trim;
-            left[i] = (float) (b == 0.0 ? wl : b == 1.0 ? dry[0][slot] : wl + b * (dry[0][slot] - wl));
-            right[i] = (float) (b == 0.0 ? wr : b == 1.0 ? dry[1][slot] : wr + b * (dry[1][slot] - wr));
+            left[i] = (float) (juce::exactlyEqual (b, 0.0) ? wl : juce::exactlyEqual (b, 1.0) ? dry[0][slot] : wl + b * (dry[0][slot] - wl));
+            right[i] = (float) (juce::exactlyEqual (b, 0.0) ? wr : juce::exactlyEqual (b, 1.0) ? dry[1][slot] : wr + b * (dry[1][slot] - wr));
             ++nIn;
         }
     }
@@ -141,16 +144,8 @@ private:
     double truePeak (int ch, int64_t k) const
     {
         const auto& h = history[(size_t) ch];
-        double peak = std::abs (h[(size_t) (k & histMask)]);
-        for (int j = 0; j < os; ++j)
-        {
-            double acc = 0.0;
-            const auto& taps = phases[(size_t) j];
-            for (size_t t = 0; t < taps.size(); ++t)
-                acc += taps[t] * h[(size_t) ((k + tpHalf - (int64_t) t) & histMask)];
-            peak = std::max (peak, std::abs (acc));
-        }
-        return peak;
+        return std::max (std::abs (h[(size_t) (k & histMask)]),
+                         interpolator.peak ([&] (size_t t) { return h[(size_t) ((k + tpHalf - (int64_t) t) & histMask)]; }));
     }
 
     // Kaiser-windowed sinc low-pass at the input Nyquist, os * taps + 1 taps, DC gain os
@@ -158,7 +153,6 @@ private:
     // up[os*k + j] = sum_t h[j + os*t] * x[k + taps/2 - t].
     void designInterpolator (int factor, int tapsPerPhase, double beta)
     {
-        os = factor;
         tpHalf = tapsPerPhase / 2;
         const int n = factor * tapsPerPhase + 1;
         const double alpha = 0.5 * (n - 1), cutoff = 1.0 / factor;
@@ -177,22 +171,24 @@ private:
         for (int i = 0; i < n; ++i)
         {
             const double mm = (i - alpha) * cutoff;
-            const double sinc = mm == 0.0 ? 1.0 : std::sin (juce::MathConstants<double>::pi * mm) / (juce::MathConstants<double>::pi * mm);
+            const double sinc = juce::exactlyEqual (mm, 0.0) ? 1.0 : std::sin (juce::MathConstants<double>::pi * mm) / (juce::MathConstants<double>::pi * mm);
             const double r = 2.0 * i / (n - 1) - 1.0;
             const double w = i0 (beta * std::sqrt (std::max (0.0, 1.0 - r * r))) / i0 (beta);
             h[(size_t) i] = cutoff * sinc * w;
             total += h[(size_t) i];
         }
-        phases.assign ((size_t) factor, {});
+        jassert (factor <= (int) Interpolator::numPhases && (n - 1) / factor + 1 <= (int) Interpolator::numTaps);
+        interpolator = {};
         for (int j = 0; j < factor; ++j)
             for (int t = 0; j + factor * t < n; ++t)
-                phases[(size_t) j].push_back (h[(size_t) (j + factor * t)] / total * factor);
+                interpolator.taps[(size_t) t][(size_t) j] = h[(size_t) (j + factor * t)] / total * factor;
     }
 
     // parameters
-    int attack = 21, release = 22, os = 16, tpHalf = 8;
+    int attack = 21, release = 22, tpHalf = 8;
     double ceiling = 1.0, trim = 1.0, slowAttack = 0.0, slowRelease = 1.0;
-    std::vector<std::vector<double>> phases;
+    using Interpolator = PhaseBank<16, 17>;   // 16x, 16 taps a phase and phase 0's 17th (model::limiter)
+    Interpolator interpolator;
 
     // state
     std::array<std::array<double, histSize>, 2> history {};
@@ -202,8 +198,8 @@ private:
     std::array<int64_t, peakSize> peaks {};
     int64_t nIn = 0, qHead = 0, qTail = 0;
     Mode mode = Mode::idle;
-    juce::SmoothedValue<double, juce::ValueSmoothingTypes::Linear> bypassFade { 0.0 };
+    Glide bypassFade { 0.0, 0.0, 1.0 };
     double p0 = 1.0, pSlope = 0.0, slow = 1.0, prevEnv = 1.0, blockMaxEnv = 1.0;
     int64_t pStart = 0, pTarget = -1;
-    juce::SmoothedValue<double, juce::ValueSmoothingTypes::Multiplicative> drive { 1.0 };
+    GainGlide<double> drive;   // the drive in dB, as a gain
 };

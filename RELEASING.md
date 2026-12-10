@@ -13,7 +13,7 @@ the Releases page with that version's section of CHANGELOG.md as the notes.
    capture over the one the README and the website use:
 
    ```
-   cmake -S plugin -B plugin/build -DGOODKNOB_TOOLS=ON
+   cmake -S plugin -B plugin/build
    cmake --build plugin/build --target gksnap
    plugin/build/gksnap_artefacts/Release/gksnap /tmp/good-knob-snap
    cp /tmp/good-knob-snap/window-2x.png docs/window.png

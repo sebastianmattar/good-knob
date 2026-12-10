@@ -1,25 +1,61 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 
+namespace
+{
+// A compare slot (and a preset) holds the sound's settings: params::soundSettings.
+const juce::Identifier slotType ("CompareSlot"), slotProperty ("compareSlot");
+
+// The saved state's version. 0.1.0 and 0.2.0 saved none: that is version 1. A state from an
+// older version passes through each step after its own, in order, before it loads, so a
+// session always sounds as it did when it was saved. A step never assumes the one before ran
+// on a state of exactly its version: states from builds between releases load through it too.
+const juce::Identifier versionProperty ("stateVersion");
+
+// 1 -> 2 (0.3.0): the Fitted mode's ceiling came, on by default. A session from before it
+// loads without it, in both compare slots.
+void ceilingOff (juce::ValueTree& state)
+{
+    if (! state.getChildWithProperty ("id", params::limiterCeiling).isValid())
+    {
+        juce::ValueTree p ("PARAM");
+        p.setProperty ("id", params::limiterCeiling, nullptr);
+        p.setProperty ("value", 0.0f, nullptr);
+        state.appendChild (p, nullptr);
+    }
+    if (auto stored = state.getChildWithName (slotType); stored.isValid() && ! stored.hasProperty (params::limiterCeiling))
+        stored.setProperty (params::limiterCeiling, 0.0f, nullptr);
+}
+
+// migrations[k] takes a state from version k + 1 to k + 2.
+constexpr void (*migrations[]) (juce::ValueTree&) = { ceilingOff };
+constexpr int stateVersion = (int) std::size (migrations) + 1;
+} // namespace
+
 GoodKnobProcessor::GoodKnobProcessor()
     : AudioProcessor (BusesProperties()
                           .withInput ("Input", juce::AudioChannelSet::stereo(), true)
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "GoodKnob", params::createLayout())
 {
+    for (int i = 0; i < getNumPrograms(); ++i)
+    {
+        const auto t = presetSlot (i);
+        auto& v = presetValues.emplace_back();
+        for (auto* id : params::soundSettings) v.push_back ((float) t[id]);
+    }
     // some hosts read the latency before they call prepareToPlay: report the 48 kHz value
     characterStage.prepare (48000.0, chunkSize);
-    limiter.prepare (48000.0);
-    cleanLimiter.prepare (48000.0);
-    setLatencySamples (characterStage.getLatency() + limiterLatency());
+    limiter.prepare (48000.0, chunkSize, limiterSettings());
+    setLatencySamples (characterStage.getLatency() + limiter.getLatency());
 }
 
 void GoodKnobProcessor::prepareToPlay (double sampleRate, int /*samplesPerBlock*/)
 {
     inGain.reset (sampleRate, 0.02);
     outGain.reset (sampleRate, 0.02);
-    inGain.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (inputGain->load()));
-    outGain.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (outputGain->load()));
+    inGain.setCurrentAndTargetValue (inputGain->load());
+    outGain.setCurrentAndTargetValue (outputGain->load());
 
     eq.prepare (sampleRate);
     eqFade.prepare (sampleRate, eqBypass->load() >= 0.5f);
@@ -27,28 +63,11 @@ void GoodKnobProcessor::prepareToPlay (double sampleRate, int /*samplesPerBlock*
     characterStage.setAmount (character->load());
     characterStage.setBypass (characterBypass->load() >= 0.5f);
     characterStage.setOversampling (oversample());
-    limiter.prepare (sampleRate);
-    limiter.setDrive (limiterDrive->load());
-    limiter.setBypass (limiterBypass->load() >= 0.5f);
-    cleanLimiter.prepare (sampleRate);
-    cleanLimiter.setDrive (limiterDrive->load());
-    cleanLimiter.setBypass (limiterBypass->load() >= 0.5f);
-    heardMode = cleanMode() ? 1 : 0;
-    pendingMode = -1;
-    warmExtra = (int) std::lround (0.05 * sampleRate);   // lets the new mode's slow stage settle
-    modeFade.prepare (sampleRate, heardMode == 1);
-    for (auto [pad, own] : { std::pair { &fittedPad, limiter.getLatency() }, std::pair { &cleanPad, cleanLimiter.getLatency() } })
-    {
-        const int extra = limiterLatency() - own;
-        pad->prepare ({ sampleRate, (juce::uint32) chunkSize, 2 });
-        pad->setMaximumDelayInSamples (std::max (extra, 1));
-        pad->setDelay ((float) extra);
-        pad->reset();
-    }
+    limiter.prepare (sampleRate, chunkSize, limiterSettings());
 
-    const int latency = characterStage.getLatency() + limiterLatency();
+    const int latency = characterStage.getLatency() + limiter.getLatency();
     hostDelay.prepare ({ sampleRate, (juce::uint32) chunkSize, 2 });
-    hostDelay.setMaximumDelayInSamples (characterStage.maxLatency() + limiterLatency());
+    hostDelay.setMaximumDelayInSamples (characterStage.maxLatency() + limiter.getLatency());
     hostDelay.setDelay ((float) latency);
     reportedLatency = latency;
     hostDelay.reset();
@@ -101,9 +120,6 @@ void GoodKnobProcessor::process (juce::AudioBuffer<float>& buffer, bool hostBypa
         eq.reset();
         characterStage.reset();
         limiter.reset();
-        cleanLimiter.reset();
-        fittedPad.reset();
-        cleanPad.reset();
         hostDelay.reset();
         for (auto* m : { &dryLoudness, &wetLoudness, &outLoudness }) m->reset();
         outTruePeak.reset();
@@ -121,10 +137,9 @@ void GoodKnobProcessor::process (juce::AudioBuffer<float>& buffer, bool hostBypa
         processChunk (left + start, right + start, std::min (chunkSize, n - start));
 }
 
-void GoodKnobProcessor::applyGain (juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative>& smoothed,
-                                   float db, float* left, float* right, int n)
+void GoodKnobProcessor::applyGain (GainGlide<float>& smoothed, float db, float* left, float* right, int n)
 {
-    smoothed.setTargetValue (juce::Decibels::decibelsToGain (db));
+    smoothed.setTargetValue (db);
     for (int i = 0; i < n; ++i)
     {
         const float g = smoothed.getNextValue();
@@ -159,55 +174,14 @@ void GoodKnobProcessor::processChunk (float* left, float* right, int n)
     eqFade.apply (left, right, eqDry[0], eqDry[1], n);
 
     characterStage.process (left, right, n, character->load(), characterBypass->load() >= 0.5f, oversample());
-    if (const int latency = characterStage.getLatency() + limiterLatency(); latency != reportedLatency)
+    if (const int latency = characterStage.getLatency() + limiter.getLatency(); latency != reportedLatency)
     {
         // oversampling just switched (while Character's output was faded out)
         reportedLatency = latency;
         hostDelay.setDelay ((float) latency);
         setLatencySamples (latency);
     }
-    // limiter: the selected mode runs, delayed to the longer of the two latencies. On a switch
-    // the other mode starts fresh alongside it; once its output is valid the two crossfade,
-    // and when the fade has settled the old one stops.
-    const float drive = limiterDrive->load();
-    const bool limiterOff = limiterBypass->load() >= 0.5f;
-    const int want = cleanMode() ? 1 : 0;
-    if (pendingMode < 0 && want != heardMode)
-    {
-        pendingMode = want;
-        startLimiter (want, drive, limiterOff);
-        warmLeft = limiterLatency() + warmExtra;
-    }
-    else if (pendingMode >= 0 && warmLeft > 0 && want == heardMode)
-        pendingMode = -1;   // switched back before the fade began
-    float* clean[] = { scratch.getWritePointer (4), scratch.getWritePointer (5) };
-    std::copy (left, left + n, clean[0]);
-    std::copy (right, right + n, clean[1]);
-    float* fitted[] = { left, right };
-    juce::dsp::AudioBlock<float> fittedBlock (fitted, 2, (size_t) n), cleanBlock (clean, 2, (size_t) n);
-    if (heardMode == 0 || pendingMode == 0)
-    {
-        limiter.process (left, right, n, drive, limiterOff);
-        fittedPad.process (juce::dsp::ProcessContextReplacing<float> (fittedBlock));
-    }
-    if (heardMode == 1 || pendingMode == 1)
-    {
-        cleanLimiter.process (clean[0], clean[1], n, drive, limiterOff);
-        cleanPad.process (juce::dsp::ProcessContextReplacing<float> (cleanBlock));
-    }
-    const bool fading = pendingMode >= 0 && warmLeft <= 0;
-    modeFade.setTarget ((fading ? want : heardMode) == 1);
-    modeFade.apply (left, right, clean[0], clean[1], n);
-    if (pendingMode >= 0)
-    {
-        if (fading && modeFade.settled())
-        {
-            if (modeFade.target() == (pendingMode == 1))
-                heardMode = pendingMode;
-            pendingMode = -1;
-        }
-        warmLeft -= n;
-    }
+    limiter.process (left, right, n, limiterSettings());
 
     // gain-reduction meters: the largest reduction since the window last read them, of the
     // stages being heard
@@ -218,7 +192,7 @@ void GoodKnobProcessor::processChunk (float* left, float* right, int n)
         raise (meters.grLow, gr[0]); raise (meters.grMid, gr[1]); raise (meters.grHigh, gr[2]);
     }
     if (heard && limiterBypass->load() < 0.5f)
-        raise (meters.grLimiter, heardMode == 1 ? cleanLimiter.gainReductionDb() : limiter.gainReductionDb());
+        raise (meters.grLimiter, limiter.gainReductionDb());
 
     applyGain (outGain, outputGain->load(), left, right, n);
     applyMatch (left, right, hostDry[0], hostDry[1], n);
@@ -273,44 +247,20 @@ void GoodKnobProcessor::applyMatch (float* left, float* right, const float* dryL
                 matchTarget = juce::jlimit (-24.0, 0.0, dry - wet);
         }
         matchDb += (matchTarget - matchDb) * matchGlide;
-        if (const float mix = matchMix.getNextValue(); mix > 0.0f)
+        if (const auto mix = (float) matchMix.getNextValue(); mix > 0.0f)
         {
             const float g = (float) std::exp (matchDb * mix * (std::log (10.0) / 20.0));
             left[i] *= g;
             right[i] *= g;
         }
     }
-    meters.matchDb.store ((float) matchDb * matchMix.getCurrentValue(), std::memory_order_relaxed);
+    meters.matchDb.store ((float) (matchDb * matchMix.getCurrentValue()), std::memory_order_relaxed);
 }
-
-// A limiter mode that wasn't running starts from silence, at the current drive and bypass.
-void GoodKnobProcessor::startLimiter (int mode, float drive, bool bypassed)
-{
-    if (mode == 0)
-    {
-        limiter.reset(); limiter.setDrive (drive); limiter.setBypass (bypassed);
-        fittedPad.reset();
-    }
-    else
-    {
-        cleanLimiter.reset(); cleanLimiter.setDrive (drive); cleanLimiter.setBypass (bypassed);
-        cleanPad.reset();
-    }
-}
-
-namespace
-{
-// What a compare slot holds: the sound's settings, not oversampling, Match Loudness or Bypass.
-constexpr const char* slotParams[] = { params::inputGain, params::outputGain, params::eqLow, params::eqMid, params::eqHigh,
-                                       params::eqBypass, params::character, params::characterBypass, params::limiterDrive,
-                                       params::limiterBypass, params::limiterMode };
-const juce::Identifier slotType ("CompareSlot"), slotProperty ("compareSlot");
-} // namespace
 
 juce::ValueTree GoodKnobProcessor::captureSlot()
 {
     juce::ValueTree t (slotType);
-    for (auto* id : slotParams) t.setProperty (id, param (id)->load(), nullptr);
+    for (auto* id : params::soundSettings) t.setProperty (id, param (id)->load(), nullptr);
     return t;
 }
 
@@ -319,7 +269,7 @@ juce::ValueTree GoodKnobProcessor::captureSlot()
 void GoodKnobProcessor::applySlot (const juce::ValueTree& t)
 {
     const SettingsHistory::Replaying replaying (history);
-    for (auto* id : slotParams)
+    for (auto* id : params::soundSettings)
     {
         if (! t.hasProperty (id)) continue;
         auto* p = apvts.getParameter (id);
@@ -386,6 +336,96 @@ void GoodKnobProcessor::copyToOtherSlot()
     history.perform (std::make_unique<SlotCopy> (*this), compareSlot() == 0 ? "Copy to B" : "Copy to A");
 }
 
+// ---- presets ----
+
+// A preset as a compare slot: its values, and every setting it doesn't list at its default.
+juce::ValueTree GoodKnobProcessor::presetSlot (int index) const
+{
+    juce::ValueTree t (slotType);
+    for (auto* id : params::soundSettings)
+    {
+        auto* p = apvts.getParameter (id);
+        t.setProperty (id, p->convertFrom0to1 (p->getDefaultValue()), nullptr);
+    }
+    for (auto [id, value] : presets::all()[(size_t) index].values)
+        t.setProperty (id, value, nullptr);
+    return t;
+}
+
+int GoodKnobProcessor::matchingPreset() const
+{
+    for (size_t i = 0; i < presetValues.size(); ++i)
+    {
+        bool same = true;
+        for (size_t k = 0; k < params::soundSettings.size(); ++k)
+            same = same && std::abs (apvts.getRawParameterValue (params::soundSettings[k])->load() - presetValues[i][k]) < 1e-4f;
+        if (same) return (int) i;
+    }
+    return -1;
+}
+
+void GoodKnobProcessor::setPresetIndex (int index)
+{
+    currentPreset.store (index);
+    updateHostDisplay (ChangeDetails().withProgramChanged (true));
+}
+
+// Undoing a load puts back the settings it replaced, and the preset that was current.
+struct GoodKnobProcessor::PresetLoad final : juce::UndoableAction
+{
+    PresetLoad (GoodKnobProcessor& p, int i) : proc (p), index (i) {}
+    bool perform() override
+    {
+        before = proc.captureSlot();
+        beforeIndex = proc.currentPreset.load();
+        proc.applySlot (proc.presetSlot (index));
+        proc.setPresetIndex (index);
+        return true;
+    }
+    bool undo() override
+    {
+        proc.applySlot (before);
+        proc.setPresetIndex (beforeIndex);
+        return true;
+    }
+    GoodKnobProcessor& proc;
+    const int index;
+    juce::ValueTree before;
+    int beforeIndex = 0;
+};
+
+void GoodKnobProcessor::loadPreset (int index)
+{
+    if (! juce::isPositiveAndBelow (index, getNumPrograms())) return;
+    history.perform (std::make_unique<PresetLoad> (*this, index), juce::String ("Preset ") + presets::all()[(size_t) index].name);
+}
+
+// A host's program change loads on the message thread, after the host's call has returned: a
+// preset changes many parameters, which hosts don't all expect from inside their own call. A
+// state loaded before then wins, and cancels it.
+void GoodKnobProcessor::setCurrentProgram (int index)
+{
+    if (! juce::isPositiveAndBelow (index, getNumPrograms())) return;
+    if (index == currentPreset.load())
+    {
+        pendingPreset.store (-1);   // back to the current one before another loaded: nothing to load
+        return;
+    }
+    pendingPreset.store (index);
+    triggerAsyncUpdate();
+}
+
+void GoodKnobProcessor::handleAsyncUpdate()
+{
+    if (const int index = pendingPreset.exchange (-1); index >= 0)
+        loadPreset (index);
+}
+
+const juce::String GoodKnobProcessor::getProgramName (int index)
+{
+    return juce::isPositiveAndBelow (index, getNumPrograms()) ? presets::all()[(size_t) index].name : "";
+}
+
 juce::AudioProcessorEditor* GoodKnobProcessor::createEditor()
 {
     return new GoodKnobEditor (*this);
@@ -394,7 +434,9 @@ juce::AudioProcessorEditor* GoodKnobProcessor::createEditor()
 void GoodKnobProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
+    state.setProperty (versionProperty, stateVersion, nullptr);
     state.setProperty ("editorScale", editorScale, nullptr);
+    state.setProperty ("preset", currentPreset.load(), nullptr);
     {
         const juce::ScopedLock sl (slotLock);
         state.setProperty (slotProperty, slot, nullptr);
@@ -409,13 +451,19 @@ void GoodKnobProcessor::setStateInformation (const void* data, int sizeInBytes)
     if (auto xml = getXmlFromBinary (data, sizeInBytes); xml && xml->hasTagName (apvts.state.getType()))
     {
         auto state = juce::ValueTree::fromXml (*xml);
+        for (int v = juce::jmax (1, (int) state.getProperty (versionProperty, 1)); v < stateVersion; ++v)
+            migrations[v - 1] (state);
+        state.setProperty (versionProperty, stateVersion, nullptr);
         editorScale = juce::jlimit (0.75f, 2.0f, (float) state.getProperty ("editorScale", 1.0f));
+        // the last preset loaded (sessions from before presets: Default)
+        currentPreset.store (juce::jlimit (0, getNumPrograms() - 1, (int) state.getProperty ("preset", 0)));
         {
             const juce::ScopedLock sl (slotLock);
             slot = juce::jlimit (0, 1, (int) state.getProperty (slotProperty, 0));
             storedSlot = state.getChildWithName (slotType).createCopy();
         }
         state.removeChild (state.getChildWithName (slotType), nullptr);
+        pendingPreset.store (-1);   // a host's program change asked for before this state: the state wins
         apvts.replaceState (state);
         history.clearLater();   // the steps were of another state
     }

@@ -53,13 +53,14 @@ Public material never names the reference plugin (decided 2026-12-07). The posit
 | Limiter Input Gain | 0–12 dB, exponential taper `12·(e^(0.629x)−1)/(e^0.629−1)` | 5 dB |
 | Limiter Bypass | on/off | off |
 | Limiter Mode | Fitted / Clean | Fitted |
-| Oversampling | 1x / 2x | 1x |
+| Limiter Ceiling | on/off | on |
+| Oversampling | 1x / 2x | 2x |
 | Match Loudness | on/off | off |
 | Bypass | on/off | off |
 
 Host-facing values are formatted to three decimals with no unit label, which the measurement harness depends on. The plugin window may show units itself.
 
-**Oversampling** (added 2026-12-08) is also Good Knob's own: 2x runs Character's saturators at twice the rate (linear-phase filters, 31 samples more latency while on, so the host re-aligns when it's switched). The window shows it as 1x | 2x segments in the header.
+**Oversampling** (added 2026-12-08) is also Good Knob's own: 2x runs Character's saturators at twice the rate (linear-phase filters, 31 samples more latency while on, so the host re-aligns when it's switched). The window shows it as 1x | 2x segments in the header. 2x is the default since 0.3.0 (the user's decision, 2026-12-09); 1x stays the fitted sound, and sessions store the value, so older ones keep theirs (gkregress checks this).
 
 **Match Loudness** (added 2026-12-08) is Good Knob's own: it turns the output down by the difference between the input's and the output's short-term loudness (BS.1770, 3 s), never up, by at most 24 dB, gliding over about 1 s and held through silence, so the DAW bypass compares at equal loudness. The window shows it as a toggle key in the header, with the correction in mono when on. The Out board also shows the output's short-term LUFS, its integrated LUFS and its highest true peak (dBTP); the In board shows the input's short-term and integrated LUFS and OUT−IN, the output's short-term loudness minus the input's (added 2026-12-08). Integrated loudness is gated as BS.1770 says (checked against EBU Tech 3341 test 4 in the regression test); it and the true peak measure from the start of playback, or from a click on the readouts.
 
@@ -71,17 +72,21 @@ Host-facing values are formatted to three decimals with no unit label, which the
 
 **Compare A | B** (added 2026-12-08) is not a parameter: two stored sets of the sound's settings (everything but Oversampling, Match Loudness and Bypass), switched in the header and saved in the plugin state. A switch moves the parameters as gestures, so the host sees it like a change of the controls.
 
+**Presets** (added 2026-12-09, the user's "do 7"): eight factory presets in `plugin/Source/Presets.h` (Default, Gentle glue, Warm, Bright, Loud master, Clean master, Streaming master at −1 dBTP, Character only). A preset sets every compare-slot setting, unlisted ones to their defaults, never Oversampling, Match Loudness or Bypass; loading is one undo step. Hosts see them as programs (AU factory presets, VST3 program list; CLAP has none through the wrapper). The current program is the last loaded and is saved with the state; a host asking for the current program again does nothing, a host's program change loads on the message thread after its call returns, and a state loaded before then cancels it (an immediate load inside the host's call made pluginval's state-restoration test fail at random). The window's PRESET foot key names the preset the settings equal (DESIGN.md, Preset Key). gkbench's presets section measures each on a mix.
+
 **Limiter Mode** (added 2026-12-08) is Good Knob's own, not the reference's: Fitted is the measured limiter, Clean an own design for mastering (steady gain on bass, no tail after a single hit, true peaks ≤ −0.1 dBTP on a BS.1770-4 meter). The window shows it as two mode segments, FITTED | CLEAN, on the Limiter board (DESIGN.md, Mode Segments).
 
-**Metering data available:** the Character stage exposes gain reduction for the low, mid and high bands (`Character::gainReductionDb()`), and the limiter exposes its gain reduction (`TruePeakLimiter::gainReductionDb()`, or `CleanLimiter`'s in Clean mode). Both reach the plugin window through lock-free atomics the editor reads at 30 Hz, together with left and right sample peaks before and after the chain.
+**Limiter Ceiling** (added 2026-12-09) is also Good Knob's own: a true-peak limiter after the Fitted mode, holding −0.1 dBTP (Clean has its own). It is the Clean limiter with a 2 ms hold, a 5 ms release and no slow stage, and its look-ahead is the delay Fitted already has to match Clean's latency, so it adds none. It is a switch, on by default, by the user's decision (2026-12-09): always on, it moved Fitted's nulls against the reference from −107 to about −50 dB on loud material, so off keeps the limiter exactly as fitted. Sessions saved before it existed load with it off. The reference nulls are measured with it off and Oversampling at 1x (the harness sets both). It costs about 0.55 % of a CPU core at 48 kHz on an M1 Pro (1.2 % before the limiters' true-peak estimators were vectorized across phases, 2026-12-09, bit-identical). The window shows it as the CEILING key under the CLEAN segment, disabled in Clean mode (DESIGN.md, Ceiling Key).
+
+**Metering data available:** the Character stage exposes gain reduction for the low, mid and high bands (`Character::gainReductionDb()`), and the limiter exposes its gain reduction (`FittedLimiter::gainReductionDb()` plus the ceiling's, or `CleanLimiter`'s in Clean mode). Both reach the plugin window through lock-free atomics the editor reads at 30 Hz, together with left and right sample peaks before and after the chain.
 
 **Not implemented:** Good Knob has no external sidechain, so the window shows no sidechain control.
 
-**Current window:** the designed editor in `plugin/Source/PluginEditor.cpp` (direction in `.impeccable/surfaces/`).
+**Current window:** the designed editor in `plugin/Source/PluginEditor.cpp`, with its palette and type, layout, look and controls in `plugin/Source/ui/` (direction in `.impeccable/surfaces/`).
 
 **Terminology:** Character, amount, Limiter Input Gain (the limiter's drive), bypass (per stage), null / null depth, render, reel.
 
-**Open model facts:** Character amounts are fitted at 0, 25 … 200 % and null −56 to −61 dB at every amount. Still open: content above 20 kHz (−50.5 dB), a 250 Hz pump (−40 dB), the attack of a 5 kHz level step, and the high band's release (a compromise). Input above 0 dBFS into Character nulls −24 to −38 dB at +12 dBFS, although the harmonics match within about 1 dB. In Fitted mode the limiter's true peaks overshoot its −0.1 dBFS ceiling (up to +0.7 dBTP on the measurement signals, +2 dBTP on loud white noise), as the reference's do (+0.71 dBTP in its render 16); the Clean mode doesn't. Latency is 214 samples at 48 kHz in both modes (the Fitted mode alone would need the reference's 179). Not measured yet: the reference at 44.1 and 96 kHz, and real music. Constants given in samples were measured at 48 kHz only.
+**Open model facts:** Character amounts are fitted at 0, 25 … 200 % and null −56 to −61 dB at every amount. Still open: content above 20 kHz (−50.5 dB), a 250 Hz pump (−40 dB), the attack of a 5 kHz level step, and the high band's release (a compromise). Input above 0 dBFS into Character nulls −24 to −38 dB at +12 dBFS, although the harmonics match within about 1 dB. In Fitted mode the limiter's true peaks overshoot its −0.1 dBFS ceiling (up to +0.7 dBTP on the measurement signals, +2 dBTP on loud white noise), as the reference's do (+0.71 dBTP in its render 16); the ceiling (on by default) and the Clean mode don't let them. Latency is 214 samples at 48 kHz in both modes at 1x, 245 at 2x (the Fitted mode alone would need the reference's 179). Not measured yet: the reference at 44.1 and 96 kHz, and real music. Constants given in samples were measured at 48 kHz only.
 
 **Licensing:** JUCE is used under AGPLv3, so the release is AGPLv3 (`LICENSE`), and the plugin's source must be available to users. The local measurement harness is not part of the plugin and is not published.
 

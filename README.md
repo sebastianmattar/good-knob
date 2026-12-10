@@ -1,15 +1,12 @@
 # Good Knob
 
-A free, open-source mix-bus processor: VST3, AU, CLAP and Standalone, for macOS, Windows and
-Linux, built with JUCE.
-Website: https://sebastianmattar.github.io/good-knob/
+A free, open-source mix-bus processor for macOS, Windows and Linux (VST3, AU, CLAP and
+Standalone), built with JUCE. Website: https://sebastianmattar.github.io/good-knob/
 
-Input gain → three-band EQ → Character (three-band mid/side compression with saturation)
-→ true-peak limiter → output gain.
-
-Its behaviour is fitted to a commercial mix-bus processor by black-box measurement only:
-test signals in, outputs measured, our own DSP fitted to the results. Nothing is decompiled
-or copied; the name, UI and code are our own.
+Input Gain → three-band EQ → Character (three-band mid/side compression with saturation) →
+true-peak limiter → Output Gain. Its sound is fitted to a commercial mix-bus processor by
+black-box measurement only: test signals in, outputs measured, our own DSP fitted to the
+results. Nothing is decompiled or copied; the name, UI and code are our own.
 
 ![Good Knob's window: the chain In, EQ, Character, Limiter and Out as five coloured boards, each with its knobs, meters and bypass key](docs/window.png)
 
@@ -22,175 +19,133 @@ or copied; the name, UI and code are our own.
 | Character | 0–200 % | 100 % |
 | Limiter Input Gain | 0–12 dB | 5 dB |
 | Limiter Mode | Fitted, Clean | Fitted |
-| Oversampling (Character) | 1×, 2× | 1× |
+| Limiter Ceiling (after Fitted) | Off, On | On |
+| Oversampling (Character) | 1×, 2× | 2× |
 | Match Loudness | Off, On | Off |
 | Bypass (the whole plugin) | Off, On | Off |
 
-EQ, Character and Limiter each have their own bypass. Limiter Mode is the FITTED | CLEAN
-switch on the Limiter board. Compare A | B, Bypass, Match Loudness and Oversampling are in the header. In your DAW's automation lanes, Character shows as 0–1
-(0.5 = 100 %).
+EQ, Character and Limiter each have a bypass key, and Limiter Mode is the FITTED | CLEAN switch
+on the Limiter board, with the CEILING key below it. Compare A | B, Bypass, Match Loudness and Oversampling are in the header.
+In automation lanes, Character shows as 0–1 (0.5 = 100 %).
 
 ## Using Good Knob
 
-Put Good Knob last on your mix bus or master. It is stereo only.
+Put it last on your mix bus or master; it is stereo only. **Input Gain decides how hard it
+works**: quiet material passes almost untouched. The mid band starts compressing at about
+−40 dBFS, the low band at −27 dBFS and the high band at −13 dBFS (levels within each band).
+Output Gain only sets the level that comes out.
 
-**Level decides how hard it works.** Input Gain sets how hard the signal hits Character and
-the limiter; Output Gain only changes the level that comes out. Quiet material passes almost
-untouched. The mid band starts compressing first, from about −40 dBFS, the low band from about
-−27 dBFS and the high band from about −13 dBFS (levels within each band).
+**EQ** comes before Character, so a boost also drives that band of Character harder.
 
-**EQ** comes first: a low shelf at 180 Hz, a wide bell at 637 Hz and a high shelf at 10 kHz,
-±6 dB each. Because it sits before Character, a boost also drives that band of Character harder.
+**Character** fades in compression, saturation and width:
 
-**Character** sets how much compression, saturation and width you get:
-
-- At 0 % there is no compression and no saturation, and the response is flat within 0.1 dB
-  from 20 Hz to 20 kHz.
-- Up to 100 % (the default), compression and saturation fade in together.
-- From 100 % to 200 %, the saturation stays fully on and the compression grows to its full
-  strength.
-- Character also turns quiet material up: at 100 % by +2.8 dB in the lows, +3.6 dB in the
-  mids and +1.0 dB in the highs, and at 200 % by +4.1, +6.1 and +3.0 dB. Louder tends to sound
-  better, so compare settings at matched loudness: switch on Match Loudness (below).
-- The highs (above 2.5 kHz) get wider from the first percent, up to +3.8 dB on the side
-  signal at 200 %. The mids widen only above 125 %, up to +1.2 dB. The lows keep their width.
+- At 0 % there is none, and the response is flat within 0.1 dB from 20 Hz to 20 kHz. Up to
+  100 % compression and saturation fade in together; from 100 to 200 % the saturation stays
+  full and the compression grows.
+- It also turns quiet material up: at 100 % by +2.8 dB in the lows, +3.6 dB in the mids and
+  +1.0 dB in the highs, at 200 % by +4.1, +6.1 and +3.0 dB. Compare settings with Match
+  Loudness on, since louder tends to sound better.
+- The highs (above 2.5 kHz) widen from the first percent, up to +3.8 dB on the side signal at
+  200 %; the mids only above 125 %, up to +1.2 dB. The lows keep their width.
+- Above 0 dBFS into Character, its saturator folds over and distorts hard: at +12 dBFS a low
+  tone's third harmonic is louder than the tone. Keep the level below 0 dBFS unless you want
+  that.
 
 ![What the Character amount sets in each band, from 0 to 200 %: makeup gain, how much of the compression curve applies, the saturation mix and the side width](docs/diagrams/character-knob.png)
 
-**Above 0 dBFS into Character** (Input Gain up on an already loud mix), its saturator folds
-over and distorts hard: at +12 dBFS, a low tone's third harmonic gets louder than the tone
-itself. Use that on purpose, or keep the level into Character below 0 dBFS.
-
-**Limiter Input Gain** drives the limiter (0–12 dB, default 5 dB). **Limiter Mode** picks how
-it limits:
+**The limiter** is driven by Limiter Input Gain (0–12 dB, default 5 dB) and has two modes.
+Switching crossfades, and both have the same latency.
 
 - **Fitted** (the default) is the limiter of the processor Good Knob is fitted to: loud and
-  punchy, with sample peaks at −0.1 dBFS. It is not clean on bass. From 3 dB of gain reduction
-  on, a 40–100 Hz tone picks up about 3 % distortion (−30 dB), and loud bass modulates the rest
-  of the mix (sidebands at −30 dB). One loud hit leaves the mix about 1 dB down for half a
-  second. True peaks between samples pass the ceiling, by up to +2 dBTP on loud noise.
-- **Clean** is our own design, for the end of a mastering chain. Steady bass keeps a steady
-  gain, so 25–100 Hz tones at 6 dB of gain reduction come out with no measurable distortion
-  (below −140 dB). After one loud hit the rest of the mix is back within 0.05 dB by 100 ms.
-  True peaks stay at or below −0.1 dBTP on a BS.1770-4 meter, so for a −1 dBTP delivery lower
-  Output Gain, which comes after the limiter, by 0.9 dB.
-
-Switching modes crossfades, and both modes have the same latency.
+  punchy, with sample peaks at −0.1 dBFS. Its shortcomings:
+  - **Bass distortion.** Its gain dips on every peak of a low note, so from 3 dB of gain
+    reduction a 40–100 Hz tone picks up about 3 % distortion (−30 dB).
+  - **Pumping.** Loud bass modulates the rest of the mix (sidebands at −30 dB), and one loud
+    hit leaves the mix about 1 dB down for half a second.
+  - **Inter-sample overs.** True peaks pass its ceiling, by up to +1.9 dBTP on loud noise.
+    The CEILING key, on by default, catches them with a true-peak limiter after it, so they
+    stay at or below −0.1 dBTP. It takes up to 2 dB off loud noise and 1 dB off a loud mix, and
+    adds no latency. Off, Fitted is the limiter exactly as fitted.
+- **Clean** is our own design, for the end of a mastering chain, and fixes all three: 25–100 Hz
+  tones at 6 dB of gain reduction come out with no measurable distortion (below −140 dB),
+  after a loud hit the mix is back within 0.05 dB by 100 ms, and true peaks stay at or below
+  −0.1 dBTP on a BS.1770-4 meter. For a −1 dBTP delivery, lower Output Gain by 0.9 dB, as the
+  Streaming master preset does.
 
 ![Fitted and Clean measured on the plugin: the gain through a loud 40 Hz note, where Fitted dips on every peak and Clean holds still, and the level of the rest of the mix around one loud hit, where Fitted stays about 1 dB down for most of a second and Clean is back within about 50 ms](docs/diagrams/limiter.png)
 
-**Oversampling** (in the header) runs Character's saturators at twice the sample rate. That
-matters mostly at 44.1 kHz, where loud treble otherwise folds back into the audible band: a
-10 kHz tone at −12 dBFS through Character aliases at −83 dB with 2× instead of −42 dB with 1×.
-2× adds 31 samples of latency (0.7 ms at 44.1 kHz), and at 44.1 kHz the response falls slightly
-above 19 kHz (−0.6 dB at 20 kHz). Switching it fades the sound out and back in over about 12 ms
-and makes your DAW re-align, so set it before you play. 1× is the fitted sound.
+**Oversampling** at 2×, the default, runs Character's saturators at twice the sample rate, so
+loud treble doesn't fold back into the audible band. It matters most at 44.1 kHz: a 10 kHz
+tone at −12 dBFS aliases at −85 dB with 2× instead of −42 dB with 1×. 2× costs 31 samples of
+latency, and at 44.1 kHz the response falls to −0.6 dB at 20 kHz. 1× is the fitted sound, and
+sessions from 0.2.0 and earlier keep the setting they were saved with. Switching it makes your
+DAW re-align, so set it before you play.
 
-**Match Loudness** (in the header) turns the output down to the loudness of the input, so
-that switching Good Knob in and out with its BYPASS key compares the processing, not the
-level. Both are measured as short-term loudness (ITU-R BS.1770, over the last 3 seconds), and
-the output follows the difference over about a second; through silence it holds. It only turns
-down, by up to 24 dB, and its key shows how much. It also applies to what you render, so switch
+**Match Loudness** turns the output down to the input's short-term loudness (ITU-R BS.1770,
+over 3 seconds), following it over about a second, so the BYPASS key compares the processing,
+not the level. It only turns down, by up to 24 dB. It also applies when you render, so switch
 it off for the final mix.
 
-**Compare A | B** (in the header) holds two sets of settings. Click A or B to switch between
-them; COPY TO B (or A) copies the current set over the other. The first time you switch, the
-other set starts as a copy of this one. Oversampling, Match Loudness and Bypass belong to
-neither set, and both sets are saved with your project.
+**Compare A | B** holds two sets of settings: click A or B to switch, COPY TO B (or A) to copy
+the current set over the other. Oversampling, Match Loudness and Bypass belong to neither, and
+both sets are saved with your project.
 
-**The loudness readouts** on the In and Out boards measure as ITU-R BS.1770 says:
+**Presets** are in the PRESET menu at the bottom left, and in your DAW's preset menu for AU
+and VST3: Default, Gentle glue, Warm, Bright, Loud master, Clean master, Streaming master (Clean
+master with true peaks at −1 dBTP) and Character only (no limiter, for one of your own). A
+preset sets the sound, not Oversampling, Match Loudness or Bypass, and can be undone. While your
+settings equal a preset, the key names it.
 
-- **LUFS** is the short-term loudness, over the last 3 seconds, of the input (In board) and
-  the output (Out board).
-- **INT** is the integrated loudness, gated as the standard says, from when playback started.
-  Play a song from the start and INT at the end is its loudness. It holds when you stop.
-- **OUT−IN** (In board) is how much louder the output is than the input right now, in LU.
-- **dBTP** (Out board) is the output's highest true peak. It turns red above 0 dBTP.
+**The readouts** on the In and Out boards measure as BS.1770 says. LUFS is the short-term
+loudness (3 seconds) of the input and the output; INT is the integrated loudness since
+playback started, and holds when you stop; OUT−IN is how much louder the output is right now,
+in LU; dBTP is the output's highest true peak, red above 0 dBTP. Click the readouts to measure
+INT and dBTP from now.
 
-Click either board's readouts to measure INT and dBTP from now. The Out meters measure what
-leaves Good Knob, so while it is bypassed they show the input.
+**Undo and redo** are the keys at the bottom left, or Cmd+Z and Cmd+Shift+Z (Ctrl+Z and Ctrl+Y
+on Windows and Linux). They cover the changes made in the window, A | B and presets included,
+but not Bypass, Match Loudness or automation.
 
-**Undo and redo** are the UNDO and REDO keys at the bottom left, or Cmd+Z and Cmd+Shift+Z
-(Ctrl+Z and Ctrl+Y on Windows and Linux) when your DAW passes the keys to the window. They
-step back through the changes you made in the window, including A | B switches and copies,
-but not Bypass or Match Loudness, and not automation. Their tooltips name the step.
+**Bypass**, of a stage or of the whole plugin, crossfades over 20 ms, and the other controls
+glide to a new setting just as smoothly, so neither switching nor automation clicks. The
+whole-plugin bypass keeps the latency, so nothing shifts in time, and in VST3, AU and CLAP hosts
+it is the same switch as your DAW's bypass. While it is on, every board's leaf turns face down.
 
-**Bypassing** a stage, or the whole plugin with the BYPASS key in the header, crossfades over
-20 ms, so it doesn't click, and the whole-plugin bypass keeps the plugin's delay, so nothing
-shifts in time. In VST3, AU and CLAP hosts the key is the same switch as your DAW's bypass for
-the plugin, so the two stay in step. While Good Knob is
-bypassed, every board's leaf turns face down, as a bypassed stage's does, and the
-gain-reduction meters rest. Bypassed stages keep running in the background, so CPU
-use doesn't drop.
-
-**Latency** is about 4.5 ms (214 samples at 48 kHz, 245 with Oversampling 2×), slightly less at
-higher sample rates; DAWs compensate for it automatically. The whole chain uses about 1.5 % of
-one CPU core at 48 kHz on an Apple M1 Pro, 2.3 % with Oversampling 2×.
-
-**Sample rates** from 44.1 to 384 kHz all work. The sound was measured and fitted at 48 kHz;
-at other rates Good Knob runs the same design, but it hasn't been compared there with the
-processor it's fitted to.
+**Latency** is 245 samples at 48 kHz (5.1 ms; 214 with Oversampling 1×), which DAWs compensate
+for. The chain uses about 2.6 % of one CPU core at 48 kHz on an Apple M1 Pro (1.8 % at 1×).
+Sample rates from 44.1 to 384 kHz work; the sound was fitted at 48 kHz.
 
 ## How it works
 
 ![The signal chain: Input Gain, then the three-band EQ, Character, the Limiter (Fitted or Clean) and Output Gain](docs/diagrams/chain.png)
 
-**EQ.** Three second-order filters in double precision: low shelf 180 Hz, bell 637 Hz (Q 0.5),
-high shelf 10 kHz.
+**EQ.** Three second-order filters in double precision: a low shelf at 180 Hz, a bell at
+637 Hz (Q 0.5) and a high shelf at 10 kHz.
 
-**Character**, per sample:
+**Character.** Mid and side are split into three bands at 163 Hz and 2.52 kHz by a
+subtractive Linkwitz–Riley crossover, so the bands add back up to the input. In each band a
+detector on the mid signal (a peak detector in the lows and highs, an RMS-like one in the mids)
+sets a soft-knee gain reduction for mid and side. Left and right then pass a sine saturator,
+y = sin(kx)/k, and the side is widened before the bands are added together. How each of these
+changes with the amount was measured at nine settings from 0 to 200 % and joined with a smooth
+curve.
 
 ![Inside Character: mid/side, a three-band crossover, and per band a detector, the gain, the saturator and the side width, then the bands summed](docs/diagrams/character.png)
 
-1. Left and right become mid and side, and each is split into three bands at 163 Hz and
-   2.52 kHz. The split is subtractive (Linkwitz–Riley filters), so the bands add back up to the
-   input.
-2. Each band has a level detector that listens to the band's mid signal only. The lows use a
-   peak detector (0.6 ms attack, 3 s release), the mids an RMS-like one (300 ms attack, 90 ms
-   release) and the highs a peak detector (0.8 ms attack, 118 ms release).
-3. The level gives a gain reduction. In the lows and mids it grows with the square of how far
-   the level is above the threshold, which makes a very soft knee; the highs compress at about
-   3.2:1 above −13 dB. The Character amount sets how much of that gain reduction applies, and
-   the makeup gain.
-4. The band's mid and side get that gain. The band's left and right then pass through a sine
-   saturator, y = sin(kx)/k, gentle at normal levels; beyond its peak, the curve folds back down.
-   Below 100 %, the saturated signal is partly mixed with the clean one. With Oversampling 2×,
-   the saturators run at twice the sample rate between linear-phase filters.
-5. Then the band's side signal is widened, and the three bands are added together.
-
-How much each band's makeup, compression, saturation and width change with the amount was
-measured at nine settings from 0 to 200 %, and Good Knob joins them with a smooth curve.
-
-**Limiter, Fitted mode.** A stereo-linked look-ahead limiter. It estimates each sample's true
-peak at 16× oversampling and lowers the gain in a straight line over 21 samples (0.44 ms) to
-reach each peak in time. A slower stage (25 ms attack, 378 ms release) holds the gain down
-through sustained loud passages. The output is trimmed to −0.1 dBFS.
-
-**Limiter, Clean mode.** Also stereo-linked, with all gain maths in dB:
-
-1. For each sample it works out how far the true peak is over −0.1 dBTP. It uses the larger of
-   two estimates: an accurate 8× one, and the BS.1770-4 meter's own 4× one, so a standard
-   meter reads at or below the ceiling.
-2. It holds the largest of those over the last 21 ms (1 ms of look-ahead plus 20 ms of hold).
-   That covers half a cycle of a 25 Hz note, so the gain stays put through a bass note instead
-   of dipping on each peak of the wave.
-3. After the hold the gain recovers with a 15 ms release. A slower stage (100 ms attack, 250 ms
-   release) only takes on limiting that has lasted 50 ms, so dense passages get a steady floor
-   while a single hit leaves no tail.
-4. Two moving averages that together span the 1 ms look-ahead turn each change into an
-   S-shaped ramp that reaches the needed gain exactly when the peak comes out.
-
-**Latency.** Character's band split accounts for 150 samples at 48 kHz, and the limiter for 64:
-the Clean mode's 1 ms of look-ahead plus 16 for its true-peak estimate; Oversampling 2× adds 31
-to Character. The Fitted mode needs
-only 29 (179 in all, as the processor Good Knob is fitted to reports), but it is delayed to
-match the Clean mode, so switching modes never shifts the timing.
+**Limiter.** Both modes are stereo-linked look-ahead limiters that measure true peaks.
+Fitted lowers the gain in a straight line over 0.44 ms to meet each peak, with a slower stage
+(25 ms attack, 378 ms release) for loud passages. Clean holds its gain for 21 ms, half a cycle
+of 25 Hz, so it stays put through a bass note, then recovers over 15 ms; its slower stage only
+takes on limiting that lasts more than 50 ms, and every change is an S-shaped ramp over its
+1 ms look-ahead. Fitted needs less latency but is delayed to match Clean, so switching modes
+never shifts the timing. Fitted's ceiling uses that delay as its look-ahead: it is a limiter
+like Clean, with a 2 ms hold and a 5 ms release, and nothing slower.
 
 ## How closely it matches
 
-Each figure is how deeply Good Knob nulls against renders of the processor it's fitted to:
-the level of the difference between the two outputs, relative to the output. Lower is closer;
-at −60 dB the difference is a thousandth of the signal. All renders are at 48 kHz.
+How deeply Good Knob nulls against renders of the processor it's fitted to: the level of the
+difference between the two outputs, relative to the output. At −60 dB the difference is a
+thousandth of the signal. All renders are at 48 kHz, with Oversampling at 1× and the ceiling off.
 
 | Stage | Null depth | Notes |
 |---|---|---|
@@ -203,43 +158,31 @@ The Clean limiter mode is our own design, so it has no null depth.
 
 ## Status
 
-Version 0.2.0, still in development. Download it from the
-[Releases page](https://github.com/sebastianmattar/good-knob/releases), or build from source.
-What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
-The plugin window (above) shows the whole chain at once: a board per stage with its controls,
-level and gain-reduction meters, and the Limiter Mode switch, under a header with Compare A | B,
-Bypass, Match Loudness and Oversampling. The In and Out boards show short-term and integrated
-loudness. It scales from 75 to 200 %, and
-every control explains itself in a tooltip.
-The build workflow (`.github/workflows/build.yml`) builds macOS, Windows and Linux on every
-push and checks each build with pluginval at strictness 10, clap-validator, a regression test
-of the sound and, on macOS, Apple's AU validation (auval). It also builds the macOS and
-Windows installers and installs each one on its runner to check it. The macOS builds have been used in
-DAWs; the Windows and Linux builds, and the CLAP builds, haven't been tried in one yet.
+Version 0.2.0, still in development; what changed is in [CHANGELOG.md](CHANGELOG.md). Every
+push is built for macOS, Windows and Linux and checked with pluginval (strictness 10),
+clap-validator, Apple's auval and a regression test of the sound, and the installers are
+installed on each runner. The macOS builds have been used in DAWs; the Windows, Linux and CLAP
+builds haven't been tried in one yet.
 
 ## Installing
 
-Each release on the [Releases page](https://github.com/sebastianmattar/good-knob/releases) has
-an installer for macOS (VST3, AU, CLAP and Standalone, for Apple Silicon and Intel) and one for
-Windows (VST3, CLAP and Standalone), and zips of the same builds for macOS, Windows and Linux.
-The installers start with the release after 0.2.0; until then, use the zips.
+The [Releases page](https://github.com/sebastianmattar/good-knob/releases) has installers for
+macOS (VST3, AU, CLAP and Standalone; Apple Silicon and Intel) and Windows (VST3, CLAP and
+Standalone), and zips for macOS, Windows and Linux. The installers start with the release
+after 0.2.0.
 
-**macOS installer.** Open `Good-Knob-x.y.z-macOS.pkg`. It isn't notarized by Apple, so the
-first time macOS says it can't check it: open System Settings, Privacy & Security, and click
-Open Anyway next to the message about Good Knob (on macOS 14 and earlier, Control-click the
-file and choose Open). The installer puts every format in place; click Customize to leave some
-out. It installs for all users, or choose your own user only, which installs into `~/Library`
-and `~/Applications` and needs no administrator password. Then restart your DAW, or rescan
-its plugins.
+**macOS installer.** Open `Good-Knob-x.y.z-macOS.pkg`. It isn't notarized, so the first time
+open System Settings, Privacy & Security, and click Open Anyway (on macOS 14 and earlier,
+Control-click the file and choose Open). Customize lets you leave formats out; installing for
+your user only needs no administrator password. Then restart your DAW or rescan its plugins.
 
-**Windows installer.** Run `Good-Knob-x.y.z-Windows-Setup.exe`. It's unsigned, so Windows may
-show "Windows protected your PC": click More info, then Run anyway. Choose the formats; it
-installs the VST3 into `C:\Program Files\Common Files\VST3`, the CLAP into
-`C:\Program Files\Common Files\CLAP` and the app into `C:\Program Files\Good Knob`. Good Knob
-appears in Apps & features, where you can uninstall it.
+**Windows installer.** Run `Good-Knob-x.y.z-Windows-Setup.exe`. It's unsigned, so if Windows
+says "Windows protected your PC", click More info, then Run anyway. It installs the plugins into
+`C:\Program Files\Common Files` (VST3 and CLAP) and the app into `C:\Program Files\Good Knob`;
+uninstall it from Apps & features.
 
-**macOS zip.** The builds are signed ad hoc but not notarized by Apple, so macOS blocks them until
-you clear the flag it puts on downloaded files. Unzip, then in Terminal, from the unzipped folder:
+**macOS zip.** Signed ad hoc but not notarized, so clear the download flag. From the unzipped
+folder, in Terminal:
 
 ```
 mkdir -p ~/Library/Audio/Plug-Ins/VST3 ~/Library/Audio/Plug-Ins/Components ~/Library/Audio/Plug-Ins/CLAP
@@ -249,22 +192,21 @@ cp -R "Good Knob.clap" ~/Library/Audio/Plug-Ins/CLAP/
 xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"Good Knob.vst3" ~/Library/Audio/Plug-Ins/Components/"Good Knob.component" ~/Library/Audio/Plug-Ins/CLAP/"Good Knob.clap"
 ```
 
-Then restart your DAW, or rescan its plugins. If Logic doesn't list the AU, run
-`killall -9 AudioComponentRegistrar` and open Logic again. For the Standalone app, move
-`Good Knob.app` to Applications and run `xattr -dr com.apple.quarantine "/Applications/Good Knob.app"`.
+If Logic doesn't list the AU, run `killall -9 AudioComponentRegistrar` and open Logic again.
+For the app, move `Good Knob.app` to Applications and run
+`xattr -dr com.apple.quarantine "/Applications/Good Knob.app"`.
 
-**Windows zip.** Copy the `Good Knob.vst3` folder into `C:\Program Files\Common Files\VST3`, and
-`Good Knob.clap` into `C:\Program Files\Common Files\CLAP`. The builds are unsigned, so
-Windows may warn before running the Standalone app.
+**Windows zip.** Copy the `Good Knob.vst3` folder into `C:\Program Files\Common Files\VST3` and
+`Good Knob.clap` into `C:\Program Files\Common Files\CLAP`.
 
-**Linux.** Copy the `Good Knob.vst3` folder into `~/.vst3` and `Good Knob.clap` into `~/.clap`
-(create them if they don't exist). The builds are for x86-64, made on Ubuntu 22.04.
+**Linux** (x86-64, built on Ubuntu 22.04). Copy the `Good Knob.vst3` folder into `~/.vst3` and
+`Good Knob.clap` into `~/.clap` (create them if needed).
 
 ## Building
 
-You need CMake 3.25 or newer, a C++20 compiler and Git. Ninja is optional. JUCE 9.0.7 and
-the CLAP extensions for JUCE are downloaded during the first configure. On Linux, install JUCE's
-dependencies first; on Ubuntu or Debian:
+You need CMake 3.25 or newer, a C++20 compiler and Git; Ninja is optional. JUCE 9.0.7 and the
+CLAP extensions for JUCE are downloaded on the first configure. On Linux, install JUCE's
+dependencies first (Ubuntu or Debian):
 
 ```
 sudo apt install ninja-build libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev \
@@ -277,26 +219,36 @@ cmake -S plugin -B plugin/build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build plugin/build
 ```
 
-The builds land in `plugin/build/GoodKnob_artefacts/Release/`: `VST3/Good Knob.vst3`,
-`CLAP/Good Knob.clap`, `AU/Good Knob.component` (macOS) and the Standalone app in
-`Standalone/`. On macOS, add `-DGOODKNOB_COPY_AFTER_BUILD=ON` to the first command to copy the
-plugins into `~/Library/Audio/Plug-Ins`.
+The builds land in `plugin/build/GoodKnob_artefacts/Release/`. On macOS,
+`-DGOODKNOB_COPY_AFTER_BUILD=ON` also copies the plugins into `~/Library/Audio/Plug-Ins`.
+`-DGOODKNOB_WARNINGS_AS_ERRORS=ON` fails the build on a compiler warning in Good Knob's own
+code, as CI does.
 
-**The regression test** renders a fixed test signal through Good Knob at ten settings and
-compares each output with the one stored in `plugin/tests/golden/`. It fails when any output
-differs by more than −100 dB (different compilers and systems differ by about −140 dB). It
-also checks that both Compare A | B sets survive saving and loading a project:
+**The regression test** renders a test signal through Good Knob at eleven settings and fails when
+any output differs from the one in `plugin/tests/golden/` by more than −100 dB. It also checks
+Compare A | B across saving and loading, undo and redo, the integrated loudness, that jumps of
+the controls and EQ automation don't click, that the presets load as they should, and that
+older sessions keep their Oversampling and ceiling settings:
 
 ```
 cmake --build plugin/build --target gkregress
 plugin/build/gkregress_artefacts/Release/gkregress check plugin/tests/golden
 ```
 
-After an intentional change to the sound, run it with `write` instead of `check`, and commit
-the new files with the change. Releases are made as described in [RELEASING.md](RELEASING.md).
+After an intentional change to the sound, run it with `write` and commit the new files.
 
-`plugin/Source/dsp/` holds the signal processing. Every fitted constant is in
-`ModelConfig.h`.
+**The bench** measures what the ear notices: true peaks, the ceiling's effect, aliasing,
+distortion, clicks when a control jumps, consistency across sample rates, silence, CPU (also
+stage by stage) and what each preset does to a mix. It prints a report and checks nothing, so
+run it before and after a change and compare:
+
+```
+cmake --build plugin/build --target gkbench
+plugin/build/gkbench_artefacts/Release/gkbench          # --quick for a shorter run
+```
+
+Releases follow [RELEASING.md](RELEASING.md). The signal processing is in `plugin/Source/dsp/`,
+and every fitted constant in `ModelConfig.h`.
 
 ## Licence
 

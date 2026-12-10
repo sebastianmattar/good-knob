@@ -76,17 +76,19 @@ jobs:
             libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev \
             libxrandr-dev libxrender-dev libxi-dev libegl-dev libglu1-mesa-dev mesa-common-dev
 
+      # Warnings in Good Knob's own code fail the build here (they don't for a build from source)
       - name: Configure
-        run: cmake -S plugin -B build ${{ matrix.configure }}
+        run: cmake -S plugin -B build -DGOODKNOB_WARNINGS_AS_ERRORS=ON ${{ matrix.configure }}
 
       - name: Build
         run: cmake --build build --config Release --parallel
 
       # The sound against stored outputs of this plugin (plugin/tests/golden); an intentional
-      # change to the sound rewrites them with `gkregress write plugin/tests/golden`.
+      # change to the sound rewrites them with `gkregress write plugin/tests/golden`. The bench
+      # and the snapshot tool are built too, so they keep compiling cleanly everywhere.
       - name: Regression test
         run: |
-          cmake --build build --config Release --target gkregress
+          cmake --build build --config Release --target gkregress gkbench gksnap
           r=$(find build/gkregress_artefacts -type f \( -name gkregress -o -name gkregress.exe \) | head -1)
           if [[ "$RUNNER_OS" == Linux ]]; then xvfb-run -a "$r" check plugin/tests/golden; else "$r" check plugin/tests/golden; fi
 

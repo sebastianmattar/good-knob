@@ -30,9 +30,9 @@ std::unique_ptr<juce::AudioParameterFloat> decibels (const char* id, const char*
         juce::ParameterID { id, 1 }, name, juce::NormalisableRange<float> { lo, hi, 0.001f }, def, threeDecimals());
 }
 
-std::unique_ptr<juce::AudioParameterBool> toggle (const char* id, const char* name)
+std::unique_ptr<juce::AudioParameterBool> toggle (const char* id, const char* name, bool on = false)
 {
-    return std::make_unique<juce::AudioParameterBool> (juce::ParameterID { id, 1 }, name, false);
+    return std::make_unique<juce::AudioParameterBool> (juce::ParameterID { id, 1 }, name, on);
 }
 } // namespace
 
@@ -55,9 +55,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { limiterMode, 1 }, "Limiter Mode", juce::StringArray { "Fitted", "Clean" }, 0));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
-        juce::ParameterID { oversampling, 1 }, "Oversampling", juce::StringArray { "1x", "2x" }, 0));
+        juce::ParameterID { oversampling, 1 }, "Oversampling", juce::StringArray { "1x", "2x" }, 1));
     layout.add (toggle (matchLoudness, "Match Loudness"));
     layout.add (toggle (bypass, "Bypass"));
+    layout.add (toggle (limiterCeiling, "Limiter Ceiling", true));   // last, so earlier ones keep their indices
     return layout;
 }
 } // namespace params

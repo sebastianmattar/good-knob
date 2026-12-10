@@ -169,6 +169,16 @@ components:
   mode-segment-selected:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.milk}"
+  ceiling-key:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    typography: "{typography.key}"
+    rounded: "{rounded.none}"
+    width: "72px"
+    height: "24px"
+  ceiling-key-on:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.milk}"
   compare-segment:
     backgroundColor: "transparent"
     textColor: "{colors.ink}"
@@ -226,6 +236,11 @@ components:
     typography: "{typography.label}"
     height: "26px"
   foot-key:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    typography: "{typography.label-sm}"
+    rounded: "{rounded.none}"
+  preset-key:
     backgroundColor: "transparent"
     textColor: "{colors.ink}"
     typography: "{typography.label-sm}"
@@ -325,9 +340,9 @@ A fixed 960 x 600 canvas at 8:5, scaled as a whole between 75% and 200% (a size 
 - **Corner** (below the boards, baseline 592): the version and the licence notice (AGPL-3.0), both mono in Ink Quiet, and the SOURCE CODE link, 14px apart, ending flush with the Out board's right edge, clear of the resize corner.
 - **Tab rail** (above the boards, from y 60): five stage tabs, stepped up toward Character (28 / 32 / 38 / 32 / 28px tall). Ink arrows (1.5px, 7px heads) run from each tab's shoulder to the next board, 12px above the board tops.
 - **Boards** (y 98 to 576): widths 118 / 196 / 260 / 196 / 118 with 6px gaps inside the 24px gutter. Character is the widest board and carries the largest knob (116px). Leaves inset 10px from their board.
-- **Shared rows**: every board places caption, knob, meter caption, meter (158px tall), names, readout and bypass foot on the same y lines, so the chain reads as one row of instruments. One extra row, at y 276 to 300, holds the Limiter's mode segments: no existing row could take a 24px control there, so it sits in the controls zone between the drive value and the meter caption, level with Character's amount value. The In and Out leaves' loudness readouts take a band around it (three rows, y 254 to 308, centred between the gain value and the meter caption) rather than rows of their own; on both leaves the rows mean the same thing (short-term, then integrated loudness), so input and output read across the chain.
+- **Shared rows**: every board places caption, knob, meter caption, meter (158px tall), names, readout and bypass foot on the same y lines, so the chain reads as one row of instruments. One extra row, at y 276 to 300, holds the Limiter's mode segments: no existing row could take a 24px control there, so it sits in the controls zone between the drive value and the meter caption, level with Character's amount value. The Limiter's Ceiling key takes no row either: it stands in the meter zone, in the column under CLEAN that the single gain-reduction bar leaves empty, its top on the meter's top (y 330). The In and Out leaves' loudness readouts take a band around it (three rows, y 254 to 308, centred between the gain value and the meter caption) rather than rows of their own; on both leaves the rows mean the same thing (short-term, then integrated loudness), so input and output read across the chain.
 
-**The Shared Rows Rule.** Controls, meters, readouts and bypass keys sit on the same horizontal rows across all boards. A new stage element takes an existing row before it invents one; the readout band holds the Limiter's mode segments and the In and Out loudness readouts.
+**The Shared Rows Rule.** Controls, meters, readouts and bypass keys sit on the same horizontal rows across all boards. A new stage element takes an existing row before it invents one; the readout band holds the Limiter's mode segments and the In and Out loudness readouts, and the Limiter's meter zone holds its Ceiling key.
 
 For the web page: keep the 24px gutter, the 6px board gap and the 10px leaf inset; below roughly 960px the rail should stack boards vertically in chain order rather than shrink them.
 
@@ -415,10 +430,20 @@ Everything is rectangular with square corners: boards, leaves, bypass keys, head
 - **Use:** the Limiter's mode, FITTED or CLEAN, on its leaf in the mode row.
 - **Style:** two abutting 72 x 24px ink-outlined segments sharing their middle edge, together exactly as wide as the bypass key below. Key type in caps, because the modes are names, not numbers (the oversampling segments are mono).
 - **Selected / Pressed / Hover / Focus:** as the header segments. Face down, they dim with the leaf and stay live, like the knobs.
+- **Below them:** the leaf splits into the segments' two columns: the gain-reduction meter stands under FITTED, the Ceiling key under CLEAN.
+
+### Ceiling Key
+- **Use:** the true-peak ceiling after the Fitted mode (on by default, since 0.3.0).
+- **Place:** under the CLEAN segment, as wide (72 x 24px), its top on the meter's top (y 330), beside the Limiter's gain-reduction meter, whose ceiling reduction it adds to. No new row: it sits in the meter zone's empty column.
+- **Style:** a toggle key like the bypass keys: CEILING in key caps, ink outline; on, ink-filled with milk type. In Clean mode, which has a ceiling of its own, it can't be pressed and draws at 30% ink. Face down, it dims with the leaf and stays live, like the mode segments.
 
 ### Foot Keys (Undo, Redo)
 - **Place:** the bottom strip's left end, on the corner's baseline (592), from the 24px gutter, 14px apart like the corner's items: the window's commands at the left, its provenance (version, licence, source) at the right.
 - **Style:** UNDO and REDO in label caps (11px), ink; no underline at rest, so they don't read as links; a 1px underline on hover (1.5px pressed). With nothing to undo or redo, ink at 30%. **Focus:** 1.5px ink ring 3px outside. Tooltips name the step ("Undoes the last change: EQ Low Gain (Cmd+Z).").
+
+### Preset Key
+- **Place:** in the bottom strip after REDO, 14px on, on the same baseline: with undo and redo, the window's commands for its settings.
+- **Style:** a foot key whose text names the preset the settings equal, "PRESET: LOUD MASTER", or reads "PRESETS" when they equal none; its width follows the text. A drawn chevron (7px, 1.5px ink) 6px after the text says it opens a menu; the hover underline runs under the text only. **Menu:** the size menu's slip (milk, 1px ink rule, mono 12px), the eight presets in order, the one the settings equal ticked. **Focus:** 1.5px ink ring 3px outside.
 
 ### Source Link
 - **Style:** "SOURCE CODE" in label caps (11px), ink, underlined 1px (1.5px on hover or press). In the bottom-right corner after the licence notice; opens the repository in the browser. **Focus:** 1.5px ink ring 3px outside.
@@ -426,7 +451,7 @@ Everything is rectangular with square corners: boards, leaves, bypass keys, head
 
 ### Meters
 - **Level (In, Out):** two 14px bars, ink fill on an ink-10% trough, scale −60 to 0 dBFS with leaf-tint notches across the bars, peak readout below. The bar falls about 39 dB/s; the number holds a new peak 1.5s. The over state latches until the Out meter is clicked.
-- **Gain reduction (Character x3, Limiter x1):** 30px bars on a 62px pitch, drawn down from the top, 0 to 12 dB, readouts in mono.
+- **Gain reduction (Character x3, Limiter x1):** 30px bars on a 62px pitch, drawn down from the top, 0 to 12 dB, readouts in mono. The Limiter's bar stands centred under the FITTED segment, leaving the column under CLEAN to the Ceiling key.
 
 **The Two Frames Rule.** No easing anywhere. Tab rise, leaf flip (face up, edge-on, face down) and the panel's open/close each move in two discrete steps 45ms apart (90ms total). Mid-flip the leaf is a narrow edge carrying nothing.
 

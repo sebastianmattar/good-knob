@@ -3,6 +3,7 @@
 #include <juce_dsp/juce_dsp.h>
 
 #include "BypassFade.h"
+#include "Glide.h"
 #include "ModelConfig.h"
 
 // The Character section, as identified from renders of the reference (measure/fit.py
@@ -114,7 +115,7 @@ public:
     {
         jassert (n <= (int) dry[0].size());
         // Turning oversampling on or off changes the latency, so the output fades out over 5 ms,
-        // the path switches while silent, and it fades back in.
+        // the path switches while silent, and it fades back in (both along Glide.h's curve).
         if (oversample != oversampling && switchGain.getCurrentValue() <= 0.0 && ! switchGain.isSmoothing())
         {
             oversampling = oversample;
@@ -284,7 +285,7 @@ private:
             const double xw = u / (0.5 * width);
             if (std::abs (xw) > 1.0)
                 continue;
-            const double sinc = u == 0.0 ? 1.0 : std::sin (juce::MathConstants<double>::pi * u) / (juce::MathConstants<double>::pi * u);
+            const double sinc = juce::exactlyEqual (u, 0.0) ? 1.0 : std::sin (juce::MathConstants<double>::pi * u) / (juce::MathConstants<double>::pi * u);
             h[(size_t) t] = sinc * i0 (beta * std::sqrt (1.0 - xw * xw)) / i0 (beta);
         }
         return h;
@@ -407,7 +408,7 @@ private:
 
     static constexpr int amountTableSteps = 512;
     std::vector<model::CharacterAmount> amountTable;
-    juce::SmoothedValue<double, juce::ValueSmoothingTypes::Linear> amountSmoothed { 0.5 };
+    Glide amountSmoothed { 0.5, 0.0, 1.0 };
 
     std::array<Channel, 2> chans; // mid, side
     std::array<double, 3> env {};
@@ -428,5 +429,5 @@ private:
     juce::AudioBuffer<float> osBuffer;
     int osLatency = 0;
     bool oversampling = false;
-    juce::SmoothedValue<double, juce::ValueSmoothingTypes::Linear> switchGain { 1.0 };
+    Glide switchGain { 1.0, 0.0, 1.0 };
 };

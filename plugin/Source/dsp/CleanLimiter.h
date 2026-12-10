@@ -3,11 +3,13 @@
 #include <juce_dsp/juce_dsp.h>
 #include <numeric>
 
+#include "Glide.h"
 #include "Loudness.h"
 #include "ModelConfig.h"
+#include "PhaseBank.h"
 
 // The Clean limiter mode: our own design for mastering, not fitted to the reference (that is
-// TruePeakLimiter). Stereo-linked; all gain maths in dB, in double.
+// FittedLimiter). Stereo-linked; all gain maths in dB, in double.
 //
 //   req   = how far the true peak around each sample is over the ceiling: the larger of an
 //           accurate 8x estimate and the BS.1770-4 meter's own 4x estimate, so the output
@@ -26,10 +28,24 @@
 class CleanLimiter
 {
 public:
-    void prepare (double sampleRate)
+    void prepare (double sampleRate) { prepare (sampleRate, model::cleanLimiter, -1); }
+
+    // As the ceiling after the Fitted mode: no drive, no slow stage, and a latency of exactly
+    // `latencySamples` where that leaves at least 2 samples of look-ahead.
+    void prepareAsCeiling (double sampleRate, int latencySamples)
     {
-        const auto& c = model::cleanLimiter;
-        lookahead = std::max (2, (int) std::lround (c.lookaheadMs * sampleRate / 1000.0));
+        auto c = model::cleanLimiter;
+        c.holdMs = model::fittedCeiling.holdMs;
+        c.fastReleaseMs = model::fittedCeiling.fastReleaseMs;
+        c.slowStage = false;
+        prepare (sampleRate, c, std::max (2, latencySamples - c.truePeakTapsPerPhase / 2));
+        setDrive (0.0f);
+    }
+
+    void prepare (double sampleRate, const model::CleanLimiterConfig& c, int lookaheadSamples)
+    {
+        lookahead = lookaheadSamples > 0 ? lookaheadSamples : std::max (2, (int) std::lround (c.lookaheadMs * sampleRate / 1000.0));
+        slowStage = c.slowStage;
         hold = (int) std::lround (c.holdMs * sampleRate / 1000.0);
         sustain = std::max (1, (int) std::lround (c.sustainMs * sampleRate / 1000.0));
         fastRelease = std::exp (-1000.0 / (c.fastReleaseMs * sampleRate));
@@ -73,7 +89,7 @@ public:
     int getLatency() const { return latency(); }
 
     // Jump to a drive setting / bypass state without the 20 ms ramp (after prepare / a reset).
-    void setDrive (float driveDb) { drive.setCurrentAndTargetValue (juce::Decibels::decibelsToGain ((double) driveDb)); }
+    void setDrive (float driveDb) { drive.setCurrentAndTargetValue ((double) driveDb); }
     void setBypass (bool bypassed) { bypassFade.setCurrentAndTargetValue (bypassed ? 1.0 : 0.0); }
 
     // the largest gain reduction in the last process() call, dB >= 0
@@ -81,7 +97,7 @@ public:
 
     void process (float* left, float* right, int numSamples, float driveDb, bool bypassed)
     {
-        drive.setTargetValue (juce::Decibels::decibelsToGain ((double) driveDb));
+        drive.setTargetValue ((double) driveDb);
         bypassFade.setTargetValue (bypassed ? 1.0 : 0.0);
         const int lat = latency();
         const auto ringMask = (int64_t) ring.size() - 1;
@@ -96,17 +112,12 @@ public:
             double bs = 0.0;
             for (size_t ch = 0; ch < 2; ++ch)
             {
-                history[ch][(size_t) (nIn & histMask)] = in[ch] * g;
+                auto& h = history[ch];
+                h[(size_t) (nIn & histMask)] = in[ch] * g;
                 slot.driven[ch] = in[ch] * g;
                 slot.dry[ch] = in[ch];
                 // the BS.1770-4 meter's 4x outputs at nIn
-                for (const auto& phase : bs1770::truePeakPhases)
-                {
-                    double acc = 0.0;
-                    for (size_t t = 0; t < phase.size(); ++t)
-                        acc += phase[t] * history[ch][(size_t) ((nIn - (int64_t) t) & histMask)];
-                    bs = std::max (bs, std::abs (acc));
-                }
+                bs = std::max (bs, meter.peak ([&] (size_t t) { return h[(size_t) ((nIn - (int64_t) t) & histMask)]; }));
             }
             bsPeak[(size_t) (nIn & histMask)] = bs;
 
@@ -116,18 +127,18 @@ public:
             double peak = std::max (bsPeak[(size_t) ((k + 5) & histMask)], bsPeak[(size_t) ((k + 6) & histMask)]);
             for (size_t ch = 0; ch < 2; ++ch)
                 peak = std::max (peak, truePeak (ch, k));
-            const double req = std::max (0.0, 20.0 * std::log10 (peak / ceiling + 1e-30));
+            const double req = peak > ceiling ? 20.0 * std::log10 (peak / ceiling) : 0.0;
 
             // 3. gain reduction for k, applied to the audio of k - lookahead
             const double gr = std::max (0.0, gainReduction (k, req));
             lastGr = std::max (lastGr, gr);
             const auto& out = ring[(size_t) ((nIn - lat) & ringMask)];
-            const double gain = std::exp (-gr * (std::log (10.0) / 20.0));
+            const double gain = gr > 0.0 ? std::exp (-gr * (std::log (10.0) / 20.0)) : 1.0;
             const double b = bypassFade.getNextValue();
             for (size_t ch = 0; ch < 2; ++ch)
             {
                 const double wet = out.driven[ch] * gain;
-                const double v = b == 0.0 ? wet : b == 1.0 ? out.dry[ch] : wet + b * (out.dry[ch] - wet);
+                const double v = juce::exactlyEqual (b, 0.0) ? wet : juce::exactlyEqual (b, 1.0) ? out.dry[ch] : wet + b * (out.dry[ch] - wet);
                 (ch == 0 ? left : right)[i] = (float) v;
             }
             ++nIn;
@@ -171,7 +182,7 @@ private:
 
         fast = held > fast ? held : held + (fast - held) * fastRelease;
         slow += (sustained > slow ? slowAttack : slowRelease) * (sustained - slow);
-        const double target = std::max (fast, slow);
+        const double target = slowStage ? std::max (fast, slow) : fast;
 
         // two moving averages (sums recomputed exactly on each wrap, so rounding can't drift)
         const auto i1 = (size_t) pos1, i2 = (size_t) pos2;
@@ -193,16 +204,8 @@ private:
     double truePeak (size_t ch, int64_t k) const
     {
         const auto& h = history[ch];
-        double peak = std::abs (h[(size_t) (k & histMask)]);
-        for (size_t j = 1; j < phases.size(); ++j)
-        {
-            double acc = 0.0;
-            const auto& taps = phases[j];
-            for (size_t t = 0; t < taps.size(); ++t)
-                acc += taps[t] * h[(size_t) ((k + tpHalf - (int64_t) t) & histMask)];
-            peak = std::max (peak, std::abs (acc));
-        }
-        return peak;
+        return std::max (std::abs (h[(size_t) (k & histMask)]),
+                         interpolator.peak ([&] (size_t t) { return h[(size_t) ((k + tpHalf - (int64_t) t) & histMask)]; }));
     }
 
     // Kaiser-windowed sinc low-pass at the input Nyquist, os * taps + 1 taps, DC gain os, split
@@ -227,21 +230,34 @@ private:
         for (int i = 0; i < n; ++i)
         {
             const double m = (i - alpha) / factor;
-            const double sinc = m == 0.0 ? 1.0 : std::sin (juce::MathConstants<double>::pi * m) / (juce::MathConstants<double>::pi * m);
+            const double sinc = juce::exactlyEqual (m, 0.0) ? 1.0 : std::sin (juce::MathConstants<double>::pi * m) / (juce::MathConstants<double>::pi * m);
             const double r = 2.0 * i / (n - 1) - 1.0;
             h[(size_t) i] = sinc * i0 (beta * std::sqrt (std::max (0.0, 1.0 - r * r))) / i0 (beta);
             total += h[(size_t) i];
         }
-        phases.assign ((size_t) factor, {});
-        for (int j = 0; j < factor; ++j)
+        // phase 0 lands on the samples themselves, so it isn't evaluated
+        jassert (factor <= (int) Interpolator::numPhases && (n - 2) / factor + 1 <= (int) Interpolator::numTaps);
+        interpolator = {};
+        for (int j = 1; j < factor; ++j)
             for (int t = 0; j + factor * t < n; ++t)
-                phases[(size_t) j].push_back (h[(size_t) (j + factor * t)] / total * factor);
+                interpolator.taps[(size_t) t][(size_t) j] = h[(size_t) (j + factor * t)] / total * factor;
     }
 
     // parameters
     int lookahead = 48, hold = 960, sustain = 2400, tpHalf = 16, box1 = 25, box2 = 25, pos1 = 0, pos2 = 0;
     double fastRelease = 0.0, slowAttack = 0.0, slowRelease = 0.0, ceiling = 1.0;
-    std::vector<std::vector<double>> phases;
+    bool slowStage = true;
+    using Interpolator = PhaseBank<8, 32>;   // 8x, 32 taps a phase (model::cleanLimiter)
+    Interpolator interpolator;
+    // the BS.1770-4 meter's 4x interpolator
+    static inline const PhaseBank<4, 12> meter = []
+    {
+        PhaseBank<4, 12> b;
+        for (size_t j = 0; j < 4; ++j)
+            for (size_t t = 0; t < 12; ++t)
+                b.taps[t][j] = bs1770::truePeakPhases[j][t];
+        return b;
+    }();
 
     // state
     std::array<std::array<double, histSize>, 2> history {};
@@ -251,6 +267,6 @@ private:
     std::vector<int64_t> maxQ, minQ;
     int64_t maxHead = 0, maxTail = 0, minHead = 0, minTail = 0, nIn = 0;
     double s1 = 0.0, s2 = 0.0, fast = 0.0, slow = 0.0, lastGr = 0.0;
-    juce::SmoothedValue<double, juce::ValueSmoothingTypes::Multiplicative> drive { 1.0 };
-    juce::SmoothedValue<double, juce::ValueSmoothingTypes::Linear> bypassFade { 0.0 };
+    GainGlide<double> drive;   // the drive in dB, as a gain
+    Glide bypassFade { 0.0, 0.0, 1.0 };
 };

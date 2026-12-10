@@ -169,6 +169,16 @@ components:
   mode-segment-selected:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.milk}"
+  ceiling-key:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    typography: "{typography.key}"
+    rounded: "{rounded.none}"
+    width: "72px"
+    height: "24px"
+  ceiling-key-on:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.milk}"
   compare-segment:
     backgroundColor: "transparent"
     textColor: "{colors.ink}"
@@ -226,6 +236,11 @@ components:
     typography: "{typography.label}"
     height: "26px"
   foot-key:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    typography: "{typography.label-sm}"
+    rounded: "{rounded.none}"
+  preset-key:
     backgroundColor: "transparent"
     textColor: "{colors.ink}"
     typography: "{typography.label-sm}"

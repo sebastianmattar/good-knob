@@ -4,24 +4,23 @@
 
 #include "History.h"
 #include "Parameters.h"
+#include "Presets.h"
 #include "dsp/BypassFade.h"
 #include "dsp/Character.h"
-#include "dsp/CleanLimiter.h"
+#include "dsp/LimiterSection.h"
 #include "dsp/Loudness.h"
-#include "dsp/Limiter.h"
 #include "dsp/ThreeBandEq.h"
 
 // Signal flow: input gain -> EQ -> Character -> Limiter -> output gain -> Match Loudness.
 // Every stage's bypass, and the whole plugin's (the Bypass parameter, which hosts use as their
 // bypass), crossfades over 20 ms to that stage's input delayed by its latency. The Out meters
-// measure what leaves the plugin, so while it is bypassed they show the input. The limiter has two modes, the fitted one and Clean, both delayed to the longer
-// latency. Only the selected one runs; on a switch the other starts fresh, runs until its
-// output is valid, and then the two crossfade, so switching doesn't click and the latency
-// doesn't change.
-class GoodKnobProcessor final : public juce::AudioProcessor
+// measure what leaves the plugin, so while it is bypassed they show the input. The limiter's
+// two modes, and the switch between them, are in LimiterSection.h.
+class GoodKnobProcessor final : public juce::AudioProcessor, private juce::AsyncUpdater
 {
 public:
     GoodKnobProcessor();
+    ~GoodKnobProcessor() override { cancelPendingUpdate(); }
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
@@ -50,11 +49,23 @@ public:
         return (getSampleRate() > 0.0 ? getLatencySamples() / getSampleRate() : 0.0) + 0.05;
     }
 
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
+    // The factory presets (Presets.h) are the host's programs; the current one is the last
+    // loaded, saved with the state. A host asking for the current program again changes
+    // nothing, so a host restoring a session can't undo what was changed after loading it.
+    // The load happens on the message thread once the host's call has returned, unless a state
+    // is loaded first.
+    int getNumPrograms() override { return (int) presets::all().size(); }
+    int getCurrentProgram() override { return currentPreset.load(); }
+    void setCurrentProgram (int) override;
+    const juce::String getProgramName (int) override;
     void changeProgramName (int, const juce::String&) override {}
+
+    // From the window (message thread): loads a preset as one undoable step, the current one too.
+    void loadPreset (int index);
+    // Message thread: loads a host's pending program change now (the regression test's way).
+    void loadPendingProgram() { handleUpdateNowIfNeeded(); }
+    // The preset the current settings equal, or -1.
+    int matchingPreset() const;
 
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
@@ -62,10 +73,8 @@ public:
     juce::AudioProcessorValueTreeState apvts;
 
     // Undo and redo of what is changed in the window: every setting but Bypass and Match
-    // Loudness (which are for listening), and the A/B switches and copies.
-    SettingsHistory history { apvts, { params::inputGain, params::outputGain, params::eqLow, params::eqMid, params::eqHigh,
-                                       params::eqBypass, params::character, params::characterBypass, params::limiterDrive,
-                                       params::limiterBypass, params::limiterMode, params::oversampling } };
+    // Loudness (which are for listening), and the A/B switches, copies and preset loads.
+    SettingsHistory history { apvts, params::soundSettings, { params::oversampling } };
 
     // Written by the audio thread, read and reset by the editor's timer.
     struct Meters
@@ -106,6 +115,7 @@ private:
     std::atomic<float>* limiterDrive = param (params::limiterDrive);
     std::atomic<float>* limiterBypass = param (params::limiterBypass);
     std::atomic<float>* limiterMode = param (params::limiterMode);
+    std::atomic<float>* limiterCeiling = param (params::limiterCeiling);
     std::atomic<float>* oversampling = param (params::oversampling);
     std::atomic<float>* matchLoudness = param (params::matchLoudness);
     std::atomic<float>* bypass = param (params::bypass);
@@ -114,31 +124,26 @@ private:
     void process (juce::AudioBuffer<float>& buffer, bool hostBypassed);   // hostBypassed: from processBlockBypassed
     void processChunk (float* left, float* right, int n);
     void applyMatch (float* left, float* right, const float* dryLeft, const float* dryRight, int n);
-    void applyGain (juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative>& smoothed, float db, float* left, float* right, int n);
+    void applyGain (GainGlide<float>& smoothed, float db, float* left, float* right, int n);
 
     // Blocks are processed in chunks of at most this many samples (the stages' scratch size).
     static constexpr int chunkSize = 1024;
-    juce::AudioBuffer<float> scratch { 6, chunkSize }; // EQ dry L/R, host-bypass dry L/R, Clean limiter L/R
+    juce::AudioBuffer<float> scratch { 4, chunkSize }; // EQ dry L/R, host-bypass dry L/R
 
-    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative> inGain { 1.0f }, outGain { 1.0f };
+    GainGlide<float> inGain, outGain;   // 20 ms glides in dB (Glide.h)
     BypassFade eqFade, hostFade;   // hostFade: the whole plugin's bypass
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::None> hostDelay;
     std::atomic<bool> resetPending { false };
     bool firstBlock = true;
     ThreeBandEq eq;
     Character characterStage;
-    TruePeakLimiter limiter;
-    CleanLimiter cleanLimiter;
-    BypassFade modeFade; // "bypassed" = Clean
-    using PadDelay = juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::None>;
-    PadDelay fittedPad, cleanPad; // each limiter's output delayed to the longer of the two latencies
-    int limiterLatency() const { return std::max (limiter.getLatency(), cleanLimiter.getLatency()); }
-    bool cleanMode() const { return limiterMode->load() >= 0.5f; }
+    LimiterSection limiter;
+    LimiterSection::Settings limiterSettings() const
+    {
+        return { limiterDrive->load(), limiterBypass->load() >= 0.5f, limiterMode->load() >= 0.5f, limiterCeiling->load() >= 0.5f };
+    }
     bool oversample() const { return oversampling->load() >= 0.5f; }
     int reportedLatency = 0;   // what the host was last told; Character's changes with oversampling
-    void startLimiter (int mode, float drive, bool bypassed);
-    int heardMode = 0, pendingMode = -1;   // 0 = Fitted, 1 = Clean; pending = warming up or fading in
-    int warmLeft = 0, warmExtra = 2400;    // samples until the pending mode's output is valid
 
     // Match Loudness: the input (as the bypass plays it) and the output are measured
     // alike; the output is turned down by the difference, never up, gliding over about a second.
@@ -146,7 +151,7 @@ private:
     bs1770::ShortTermLoudness dryLoudness, wetLoudness, outLoudness;   // input, output before and after the match
     bs1770::TruePeakMeter outTruePeak;
     double matchTarget = 0.0, matchDb = 0.0, matchGlide = 0.0;       // dB, dB, one-pole coefficient
-    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> matchMix { 0.0f };
+    Glide matchMix { 0.0, 0.0, 1.0 };
 
     bs1770::IntegratedLoudness inIntegrated, outIntegrated;
     std::atomic<bool> restartPending { false };
@@ -161,6 +166,13 @@ private:
     void switchSlot (int);
     struct SlotSwitch;   // the undoable switch and copy
     struct SlotCopy;
+
+    std::atomic<int> currentPreset { 0 }, pendingPreset { -1 };
+    juce::ValueTree presetSlot (int index) const;
+    std::vector<std::vector<float>> presetValues;   // each preset's slot values, for matchingPreset()
+    void setPresetIndex (int);
+    void handleAsyncUpdate() override;
+    struct PresetLoad;   // the undoable load
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GoodKnobProcessor)
 };
