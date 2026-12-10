@@ -106,7 +106,8 @@ jobs:
       - name: pluginval
         run: |
           curl -sSLo pluginval.zip "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL_VERSION/${{ matrix.pluginval }}"
-          unzip -q pluginval.zip -d pluginval
+          # Git for Windows dropped unzip (2.56.1.windows.2); the Windows images have 7-Zip
+          if [[ "$RUNNER_OS" == Windows ]]; then 7z x -y -opluginval pluginval.zip > /dev/null; else unzip -q pluginval.zip -d pluginval; fi
           case "$RUNNER_OS" in
             macOS) pv=pluginval/pluginval.app/Contents/MacOS/pluginval ;;
             Windows) pv=pluginval/pluginval.exe ;;
@@ -122,7 +123,7 @@ jobs:
         run: |
           mkdir clapval && cd clapval
           gh release download "$CLAP_VALIDATOR_VERSION" -R free-audio/clap-validator -p "*${{ matrix.clapval }}.zip"
-          unzip -q ./*.zip
+          if [[ "$RUNNER_OS" == Windows ]]; then 7z x -y ./*.zip > /dev/null; else unzip -q ./*.zip; fi
           for t in ./*.tar.gz; do [[ -e "$t" ]] && tar xzf "$t"; done
           cv=$(find . -type f \( -name clap-validator -o -name clap-validator.exe \) | head -1)
           chmod +x "$cv"
